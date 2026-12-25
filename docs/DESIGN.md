@@ -1,82 +1,198 @@
 # Design System — SERAK (Sistem E-Report All Karyawan)
 
-> Ringkasan sistem desain berbasis `ui-ux-pro-max` sebagai acuan seluruh komponen UI SERAK. Dibuat **mobile-first (360px+)**, berkontras tinggi, bebas jargon teknis, dan menghindari tampilan template SaaS generik.
+> Sistem desain resmi **SERAK** yang disusun menggunakan panduan `ui-ux-pro-max`, mengacu pada [prd_serak.md](./prd_serak.md) dan [trd_serak.md](./trd_serak.md). Dirancang **clean, light-mode, berkontras tinggi**, dan **mobile-first (360px+)** agar staf lapangan/gudang maupun tim Lead, HR/GA, dan Admin IT dapat bekerja cepat tanpa hambatan visual.
 
-## 1. Prinsip Desain & Konteks Pengguna
-- **Pengguna Utama:** Karyawan lapangan/gudang dan staf non-IT (mayoritas memakai HP Android layar 360–412px di pencahayaan gudang/outdoor) serta Lead, HR/GA, dan Admin IT (mobile & desktop 1024–1440px).
-- **Target Interaksi:** Pengajuan umum (pinjam aset, cuti, izin, lembur, tiket) selesai dalam **< 60 detik** dari HP.
-- **Bahasa Antarmuka:** Bahasa Indonesia sehari-hari yang lugas — gunakan istilah operasional ("Pinjam Aset", "Menunggu Atasan", "Terlambat 2 hari") alih-alih jargon teknis/ERP.
-- **Anti-Template Rules:**
-  - Tidak memakai palet biru-ungu gradasi generik.
-  - Tidak memakai emoji sebagai ikon struktural/navigasi.
-  - Tidak menumpuk bayangan berat (*heavy drop-shadow*) atau animasi dekoratif yang memperlambat HP kelas menengah.
+---
 
-## 2. Arah Visual & Palet Warna (Light-First, Kontras Tinggi)
-Gaya: **Minimalism & Swiss Utilitarian** — fokus pada keterbacaan data, batas kartu tegas, dan pemisahan status yang langsung terbaca sekilas.
+## 1. Filosofi Visual & Konteks Lapangan
 
-### Token Warna Inti (Tailwind CSS v4 `@theme` / CSS Variables)
-| Peran | Hex | CSS Variable | Penggunaan |
+1. **Outdoor & Warehouse Legibility (Light Mode Kontras Tinggi):**
+   - Staf gudang dan operasional sering membuka portal dari layar HP Android kelas menengah di area terang atau luar ruangan.
+   - Seluruh permukaan menggunakan **Light Mode kontras tinggi** dengan garis batas (*border*) tegas `1px` — tidak mengandalkan bayangan tipis (*soft shadow*) atau teks abu-abu pucat yang hilang di bawah cahaya terang.
+2. **< 60 Detik Tanpa Jargon:**
+   - Form dibuat satu kolom lurus, label berbahasa Indonesia operasional sehari-hari (*"Pinjam Aset"*, *"Menunggu Atasan"*, *"Tembus ke HR"*, *"Lewat SLA"*), bukan istilah teknis database/ERP.
+3. **Anti-Template Rules:**
+   - Dilarang memakai gradasi ungu-biru template SaaS generik atau efek *glassmorphism* kabur.
+   - Dilarang memakai emoji (📦, ✅, ⚠️) sebagai ikon navigasi, tombol, atau indikator status — wajib ikon vektor SVG yang konsisten.
+   - Warna tidak pernah berdiri sendiri sebagai penanda status; selalu dipadukan dengan **ikon + label teks eksplisit**.
+
+---
+
+## 2. Palet Warna & Semantic Tokens
+
+Gaya visual: **Minimalism & Swiss Utilitarian** — kanvas terang bersih (`#F8FAFC`), kartu putih tegas (`#FFFFFF`), aksen utama **Deep Operational Teal**, dan aksen darurat/eskalasi **Industrial Action Orange**.
+
+### 2.1 Token Warna Inti (Brand & Neutral Surfaces)
+
+| Token CSS (`@theme`) | Hex | Kontras / Pasangan | Kegunaan Utama |
 | :--- | :--- | :--- | :--- |
-| **Primary** | `#0F766E` | `--color-primary` | Aksi utama, navigasi aktif, tautan utama (Deep Operational Teal) |
-| **Primary Hover** | `#115E59` | `--color-primary-hover` | State hover/active tombol utama |
-| **Primary Tint** | `#F0FDFA` | `--color-primary-soft` | Highlight kartu aktif, latar icon container |
-| **On Primary** | `#FFFFFF` | `--color-on-primary` | Teks/ikon di atas tombol primary (kontras > 5.4:1) |
-| **Accent / Urgent CTA** | `#EA580C` | `--color-accent` | Aksi cepat penting & penanda eskalasi (Industrial Action Orange) |
-| **On Accent** | `#FFFFFF` | `--color-on-accent` | Teks di atas tombol accent |
-| **Background (Canvas)** | `#F8FAFC` | `--color-background` | Latar halaman utama (Slate 50) |
-| **Surface (Card)** | `#FFFFFF` | `--color-surface` | Permukaan kartu, form, modal, bottom bar |
-| **Muted Surface** | `#F1F5F9` | `--color-muted` | Latar tabel header, input read-only, chip netral |
-| **Foreground (Text)** | `#0F172A` | `--color-foreground` | Teks utama (kontras > 15:1) |
-| **Muted Text** | `#475569` | `--color-muted-foreground` | Label bantu, metadata waktu (kontras > 7:1) |
-| **Border** | `#E2E8F0` | `--color-border` | Garis pemisah halus & border kartu |
-| **Border Strong** | `#CBD5E1` | `--color-border-strong` | Border input form agar jelas di layar HP terang |
+| `--color-background` | `#F8FAFC` | Teks `#0F172A` (17.4:1) | Kanvas latar belakang aplikasi (`(portal)` & `(auth)`) |
+| `--color-surface` | `#FFFFFF` | Teks `#0F172A` (19.3:1) | Kartu konten, panel form, bottom nav, sidebar, modal |
+| `--color-surface-muted` | `#F1F5F9` | Teks `#334155` (10.1:1) | Header tabel desktop, kotak ringkasan read-only, skeleton |
+| `--color-foreground` | `#0F172A` | di atas `#FFFFFF` / `#F8FAFC` | Teks utama, judul halaman, nilai input form |
+| `--color-foreground-muted` | `#475569` | di atas `#FFFFFF` (7.5:1 — AAA) | Label sekunder, timestamp, keterangan bantu |
+| `--color-border` | `#E2E8F0` | `1px solid` | Pemisah baris tabel, border kartu standar |
+| `--color-border-strong` | `#94A3B8` | `1px solid` (3.0:1 non-text) | Border input form & tombol sekunder agar tegas di layar HP |
+| `--color-primary` | `#0F766E` | Teks `#FFFFFF` (5.4:1 — AA) | Tombol aksi utama, tab aktif, fokus utama |
+| `--color-primary-hover` | `#115E59` | Teks `#FFFFFF` (6.7:1) | Hover / pressed state tombol primary |
+| `--color-primary-soft` | `#F0FDFA` | Teks `#115E59` (6.2:1) | Latar highlight menu aktif & kotak info terpilih |
+| `--color-accent` | `#EA580C` | Teks `#FFFFFF` (3.6:1 large) / `#FFF7ED` bg | Penanda aksi mendesak & indikator eskalasi |
+| `--color-danger` | `#DC2626` | Teks `#FFFFFF` (4.8:1 — AA) | Tombol destruktif (*Reject*, *Freeze/Offboard*, *Tandai Rusak*) |
+| `--color-ring` | `#0F766E` | Outline `2px` + offset `2px` | Indikator fokus keyboard & input aktif |
 
-### Token Status Semantik (Wajib Warna + Ikon + Label Teks)
-Warna **tidak pernah** menjadi satu-satunya penanda status. Setiap badge status wajib memuat ikon kecil + label teks singkat (`whitespace-nowrap`).
+### 2.2 Token Status Semantik per Domain Bisnis
 
-| Status Operasional | Teks | Latar | Border |
-| :--- | :--- | :--- | :--- |
-| **Sukses** (`tersedia`, `approved`, `dikembalikan`, `active`, `resolved`) | `#15803D` | `#DCFCE7` | `#86EFAC` |
-| **Peringatan** (`waiting_lead`, `pending_hr`, `hampir_lewat_batas`, `waiting`) | `#B45309` | `#FEF3C7` | `#FCD34D` |
-| **Bahaya / Urgent** (`terlambat`, `rejected`, `rusak`, `urgent`, `overdue`) | `#B91C1C` | `#FEE2E2` | `#FCA5A5` |
-| **Info / Proses** (`dipinjam`, `in_progress`, `escalated_from_lead`) | `#0369A1` | `#E0F2FE` | `#7DD3FC` |
-| **Netral / Arsip** (`draft`, `dibatalkan`, `cancelled`, `frozen`, `resigned`, `terminated`, `closed`) | `#475569` | `#F1F5F9` | `#CBD5E1` |
+Setiap badge status wajib memakai kombinasi **Latar + Border `1px` + Teks Kontras Tinggi (≥ 4.5:1) + Ikon SVG**.
+
+#### A. Status Pengajuan HR & Approval 2 Lapis (`requests`)
+| Status Sistem | Label UI | Teks | Latar | Border | Makna Visual |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `draft` | **Draf** | `#334155` | `#F1F5F9` | `#CBD5E1` | Belum dikirim pemohon |
+| `waiting_lead` | **Menunggu Atasan** | `#B45309` | `#FEF3C7` | `#F59E0B` | Antrean tahap 1 di Lead/SPV |
+| `pending_hr` | **Menunggu HR** | `#0369A1` | `#E0F2FE` | `#38BDF8` | Disetujui Lead, antrean final HR |
+| `approved` | **Disetujui** | `#15803D` | `#DCFCE7` | `#4ADE80` | Selesai disetujui final |
+| `rejected` | **Ditolak** | `#B91C1C` | `#FEE2E2` | `#F87171` | Ditolak Lead/HR (wajib alasan) |
+| `cancelled` | **Dibatalkan** | `#475569` | `#F1F5F9` | `#CBD5E1` | Dibatalkan pemohon / offboarding |
+
+#### B. Status Peringatan & Eskalasi Otomatis (Lead → HR)
+| Kondisi Eskalasi | Label UI | Teks | Latar | Border | Makna Visual |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `NOW() >= lead_warning_at` | **Hampir Lewat Batas** | `#92400E` | `#FDE68A` | `#D97706` | Peringatan aktif agar Lead segera merespons |
+| `escalated_from_lead = true` | **Eskalasi ke HR** | `#9A3412` | `#FFEDD5` | `#FB923C` | Melewati batas waktu Lead, otomatis tembus ke HR |
+
+#### C. Status Aset & Peminjaman (`assets` & `asset_loans`)
+| Status Sistem | Label UI | Teks | Latar | Border | Catatan Tampilan |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `tersedia` | **Tersedia** | `#15803D` | `#DCFCE7` | `#4ADE80` | Dapat diajukan pinjam |
+| `dipinjam` | **Dipinjam** | `#0369A1` | `#E0F2FE` | `#38BDF8` | Sedang dibawa peminjam, belum jatuh tempo |
+| `terlambat` | **Terlambat** | `#B91C1C` | `#FEE2E2` | `#EF4444` | Wajib tampilkan `+N hari` & denda berjalan (`tabular-nums`) |
+| `rusak` | **Aset Rusak** | `#9F1239` | `#FFE4E6` | `#FB7185` | Tidak bisa dipinjam; warna rose gelap terpisah dari terlambat |
+| `dikembalikan` | **Dikembalikan** | `#0F766E` | `#CCFBF1` | `#2DD4BF` | Transaksi selesai & terkunci (snapshot denda final) |
+| `dibatalkan` | **Dibatalkan** | `#475569` | `#F1F5F9` | `#CBD5E1` | Draf kalah cepat (*auto-cancel* anti double-borrow) |
+
+#### D. Prioritas, Status & SLA Tiket Antar Divisi (`tickets`)
+| Indikator | Label UI | Teks | Latar | Border |
+| :--- | :--- | :--- | :--- | :--- |
+| Prioritas `low` | **Rendah** | `#475569` | `#F1F5F9` | `#CBD5E1` |
+| Prioritas `medium` | **Normal** | `#0369A1` | `#E0F2FE` | `#7DD3FC` |
+| Prioritas `high` | **Tinggi** | `#9A3412` | `#FFEDD5` | `#FB923C` |
+| Prioritas `urgent` | **Darurat** | `#991B1B` | `#FEE2E2` | `#EF4444` |
+| SLA Aman | **Dalam SLA** | `#15803D` | `#DCFCE7` | `#86EFAC` |
+| SLA Kritis (< 25% sisa waktu) | **Segera Jatuh Tempo** | `#92400E` | `#FEF3C7` | `#F59E0B` |
+| SLA Terlewati (`NOW() > sla_due_at`) | **Lewat SLA** | `#FFFFFF` | `#B91C1C` | `#991B1B` |
+
+#### E. Siklus Hidup Akun Karyawan (`employees.status`)
+| Status | Label UI | Teks | Latar | Border |
+| :--- | :--- | :--- | :--- | :--- |
+| `active` | **Aktif** | `#15803D` | `#DCFCE7` | `#86EFAC` |
+| `frozen` | **Dibekukan** | `#1E40AF` | `#DBEAFE` | `#93C5FD` |
+| `resigned` | **Resign** | `#475569` | `#F1F5F9` | `#CBD5E1` |
+| `terminated` | **Diberhentikan** | `#991B1B` | `#FEE2E2` | `#FCA5A5` |
+
+---
 
 ## 3. Tipografi & Ikonografi
-- **Heading Font:** `Lexend` (weight `600`, `700`) — dirancang khusus untuk keterbacaan tinggi di layar kecil.
-- **Body Font:** `Source Sans 3` (weight `400`, `500`, `600`) — bersih dan nyaman dibaca pada paragraf, label form, dan catatan HR.
-- **Monospace / Data Tabular:** `JetBrains Mono` (`font-variant-numeric: tabular-nums`) — khusus untuk **NIK**, **kode aset**, **nomor dokumen** (`PINJ/2026/0001`, `REQ/2026/0001`, `TKT/2026/0001`), durasi, dan **nominal denda** (`Rp 10.000`).
-- **Distribusi Font (Self-Hosted):** Font di-bundle lokal melalui `@fontsource-variable/lexend`, `@fontsource-variable/source-sans-3`, dan `@fontsource-variable/jetbrains-mono` agar build offline selalu stabil tanpa fetch eksternal dan pemuatan di HP gudang/lapangan tetap cepat.
-- **Skala Minimum Mobile:**
-  - Body & input form: **16px** (`text-base`) untuk mencegah *auto-zoom* pada browser mobile dan menjaga keterbacaan.
-  - Label/metadata sekunder: minimal **13–14px** (`text-sm`), hindari teks penting di bawah 12px.
-- **Ikonografi:**
-  - Library utama: **`@phosphor-icons/react`** (konsisten `weight="regular"`, ukuran token `16px` / `20px` / `24px`; `weight="fill"` hanya untuk item navigasi aktif).
-  - Aksesibilitas ikon: ikon dekoratif di sebelah teks wajib `aria-hidden="true"`; tombol ikon saja wajib memiliki `aria-label` jelas.
 
-## 4. Layout Mobile-First (360px+) & Responsivitas
-- **Breakpoints:**
-  - `360px–767px` (Mobile — prioritas utama): Layout 1 kolom, padding horizontal `16px` (`px-4`), jarak antar blok `16px–24px` (ritme 4/8px).
-  - `768px–1023px` (Tablet): Grid 2 kolom untuk ringkasan metrik dan kartu daftar.
-  - `1024px–1440px` (Desktop HR/Admin): Sidebar kiri ringkas (`240px`), konten utama maksimum `1280px` agar baris tabel dan teks tetap nyaman dibaca.
-- **Navigasi Mobile:**
-  - **Bottom Navigation Bar** tetap di bawah dengan maksimal **4–5 menu utama** sesuai role (mis. `Beranda`, `Aset`, `Pengajuan`/`Approval`, `Notifikasi`/`Profil`), menghormati `env(safe-area-inset-bottom)`.
-  - Konten halaman wajib diberi `pb-24` pada mobile agar elemen paling bawah tidak tertutup bottom bar.
-- **Tabel vs Kartu:**
-  - Di layar mobile (`< md`), daftar transaksi (pinjaman aset, karyawan, audit log) dirender sebagai **stacked cards** (maks. 4 info utama per kartu + 1 aksi utama) — tidak memaksa scroll horizontal untuk baca harian.
-  - Di desktop (`>= md`), dirender sebagai tabel terstruktur dengan wrapper `overflow-x-auto` dan kolom nominal/tanggal `tabular-nums`.
+### 3.1 Pasangan Font (Self-Hosted Offline-Safe)
+Seluruh font di-bundle lokal melalui paket `@fontsource-variable/*` (tanpa request eksternal ke Google Fonts saat build maupun runtime):
+- **Heading (`--font-heading`):** `Lexend Variable` — bukaan huruf lebar, sangat mudah dipindai oleh staf non-IT di layar kecil.
+- **Body & Form (`--font-sans`):** `Source Sans 3 Variable` — netral, jernih untuk label panjang, deskripsi tiket, dan catatan HR.
+- **Kode & Angka Tabular (`--font-mono`):** `JetBrains Mono Variable` (`font-variant-numeric: tabular-nums`) — wajib untuk **NIK**, **kode aset ERP**, **nomor dokumen** (`PINJ/2026/0001`, `REQ/2026/0001`, `TKT/2026/0001`), **referensi ERP** (`erp_ref_number`), hitungan jam/hari, dan **nominal rupiah** (`Rp 10.000`).
 
-## 5. Ergonomi Form, Interaksi & Aksesibilitas
-- **Target Sentuh:** Semua tombol, input, item menu, dan baris klik di mobile wajib minimal **`48px`** (`min-h-12`) dengan jarak antar target sentuh minimal **`8px`** (`gap-2`) dan `touch-action: manipulation`.
-- **Form Ramah Staf Non-IT:**
-  - Form 1 kolom vertikal dengan label jelas di atas input (tidak mengandalkan placeholder sebagai label).
-  - Validasi *inline* di bawah field (`aria-describedby`) + **Focusable Error Summary** (`role="alert"`, `tabIndex={-1}`) di atas form saat submit gagal agar langsung terlihat tanpa mencari-cari.
-  - Tombol submit menampilkan state loading eksplisit ("Menyimpan...") dan dinonaktifkan saat memproses untuk mencegah klik ganda.
-- **Notifikasi & Live Count:** Badge lonceng notifikasi menggunakan satu status aksesibel (`role="status" aria-atomic="true"`, mis. `"3 notifikasi belum dibaca"`), bukan mengumumkan angka mentah.
-- **Gerakan & Transisi:** Transisi halus `150ms–200ms` (warna/opasitas saja, tanpa pergeseran layout). Wajib menghormati `prefers-reduced-motion: reduce`.
-- **Dokumen Cetak (`PINJ/YYYY/XXXX`):** Layout Bukti Peminjaman Aset mendukung `@media print` / PDF A4 kontras tinggi (hitam-putih aman cetak), kop dokumen, tabel aset, ketentuan denda dari snapshot/pengaturan aktif, dan blok tanda tangan Peminjam & GA/HR.
+### 3.2 Skala Tipografi
+| Level | Ukuran (`rem` / `px`) | Line Height | Weight | Penggunaan |
+| :--- | :--- | :--- | :--- | :--- |
+| **Page Title** | `1.375rem` (`22px`) mobile / `1.5rem` (`24px`) desktop | `1.3` | `700` (Lexend) | Judul utama halaman |
+| **Section Title** | `1.125rem` (`18px`) | `1.35` | `600` (Lexend) | Judul seksi / grup kartu / dialog |
+| **Card Title** | `1rem` (`16px`) | `1.4` | `600` (Source Sans 3) | Nama aset, judul tiket, nama karyawan di kartu |
+| **Body & Input** | `1rem` (`16px`) | `1.5` | `400` / `500` | Teks isi & **seluruh nilai `<input>`/`<select>`/`<textarea>`** (wajib ≥ 16px agar browser mobile tidak auto-zoom) |
+| **Secondary / Label** | `0.875rem` (`14px`) | `1.45` | `500` / `600` | Label form, header tabel, metadata kartu |
+| **Caption / Badge** | `0.75rem` (`12px`) – `0.8125rem` (`13px`) | `1.3` | `600` | Isi `StatusBadge`, label tab bottom nav |
+| **Mono Data** | `0.8125rem` (`13px`) – `0.875rem` (`14px`) | `1.4` | `500` (JetBrains Mono) | Nomor dokumen, NIK, kode aset, nominal denda |
 
-## 6. Pemetaan ke Struktur Folder (Feature-Based)
-- **`src/shared/ui/`**: Hanya primitif lintas fitur tanpa logika bisnis (`Button`, `Input`, `Select`, `Card`, `StatusBadge`, `FormField`, `ErrorSummary`, `EmptyState`, `AppShell`, `BottomNav`, `Sidebar`).
-- **`src/features/<nama-fitur>/components/`**: Seluruh UI spesifik fitur (form login, katalog & kartu pinjaman aset, form pengaturan admin, tabel offboarding karyawan, dll.).
-- **`src/app/`**: Hanya routing, `layout.tsx`, `globals.css`, dan pemanggilan tipis ke komponen dari `src/features/*`.
+### 3.3 Ikonografi
+- **Library:** `@phosphor-icons/react`.
+- **Ukuran Token:** `16px` (dalam badge/meta), `20px` (dalam tombol/input/sidebar), `24px` (bottom navigation & header aksi), `36px` (empty state).
+- **Gaya:** Konsisten `weight="regular"` untuk seluruh kontrol; `weight="fill"` hanya digunakan untuk menandai tab navigasi yang sedang aktif.
+- **Aturan Aksesibilitas:** Ikon di samping teks terlihat wajib `aria-hidden="true"`. Tombol khusus ikon (mis. lonceng notifikasi) wajib memiliki `aria-label` deskriptif dan status jumlah utuh (`role="status" aria-atomic="true"`, contoh: `"3 notifikasi belum dibaca"`).
+
+---
+
+## 4. Spacing, Radius, Border & Touch Target
+
+### 4.1 Sistem Spacing (Ritme 4px / 8px)
+- **Skala dasar:** `4px` (`p-1`), `8px` (`p-2`), `12px` (`p-3`), `16px` (`p-4`), `24px` (`p-6`), `32px` (`p-8`).
+- **Padding Halaman (Gutter):**
+  - Mobile (`360px–767px`): `16px` horizontal (`px-4`), `16px` vertikal (`py-4`), ditambah ruang bawah `pb-24` agar daftar paling bawah tidak pernah tertutup *bottom navigation*.
+  - Tablet (`768px–1023px`): `24px` (`px-6 py-6`).
+  - Desktop (`1024px+`): `32px` (`px-8 py-6`) dengan lebar kontainer maksimum `1280px` (`max-w-7xl`).
+- **Padding Internal Kartu:** `16px` (`p-4`) di mobile, `20px–24px` (`p-5` / `p-6`) di desktop.
+
+### 4.2 Border Radius & Elevasi
+- `--radius-sm`: `6px` (`rounded-md`) — `StatusBadge`, chip filter, kode mono inline.
+- `--radius-md`: `8px` (`rounded-lg`) — tombol (`Button`), `Input`, `Select`, `Textarea`.
+- `--radius-lg`: `12px` (`rounded-xl`) — `Card`, dialog konfirmasi, banner `ErrorSummary`.
+- **Elevasi:** Gunakan `border border-slate-200 bg-white` sebagai pemisah utama. Bayangan dibatasi maksimal `shadow-xs` pada kartu dan `shadow-lg` hanya untuk modal/drawer/bottom-bar mengambang.
+
+### 4.3 Touch Target Minimal 44px
+- **Ukuran Minimal:** Seluruh elemen interaktif (tombol, tab bottom nav, baris pilihan aset, tombol aksi cepat Approve/Reject, ikon lonceng, checkbox/radio wrapper) wajib memiliki area sentuh **minimal `44×44px`** (`min-h-11 min-w-11`), dengan tinggi standar tombol utama & input di mobile **`48px`** (`min-h-12`).
+- **Jarak Aman Antar Tombol:** Minimal **`8px`** (`gap-2`) antar dua elemen sentuh bersebelahan (mis. tombol *Setujui* dan *Tolak*) untuk mencegah salah tekan.
+- **Respons Sentuh:** Terapkan `touch-action: manipulation` dan feedback tekan instan (`active:scale-[0.99]` atau perubahan warna latar `120ms` tanpa menggeser layout sekitar).
+
+---
+
+## 5. Arsitektur Layout: Mobile-First (360px+) ke Desktop
+
+### 5.1 Shell Navigasi (`src/app/(portal)/`)
+- **Mobile (`360px–1023px`):**
+  - **Top App Bar Ringkas (`56px`):** Judul halaman saat ini di kiri, tombol lonceng `Notifikasi` (dengan indikator unread) & menu profil singkat di kanan.
+  - **Bottom Navigation Bar Tetap (`64px` + `pb-[env(safe-area-inset-bottom)]`):** Maksimal **4–5 item** berikon jelas + label singkat 1 kata (`Beranda`, `Aset`, `Pengajuan`, `Tiket`, dan `Inbox` khusus Lead/HR/Admin). Item aktif ditandai warna `--color-primary` (`#0F766E`), latar pill tipis `#F0FDFA`, dan ikon `weight="fill"`.
+- **Desktop (`1024px+`):**
+  - *Bottom navigation* disembunyikan (`lg:hidden`).
+  - **Sidebar Kiri Ringkas (`240px`, `w-60`):** Logo **SERAK** + badge role aktif di atas, grup menu utama & menu khusus role (*Approval Inbox*, *Karyawan & Offboarding*, *Export ERP*, *Pengaturan Sistem*), serta info nama/NIK + tombol keluar di bawah.
+
+### 5.2 Shell Autentikasi (`src/app/(auth)/`)
+- Satu kartu terpusat (`max-w-sm` / `384px`) di atas latar `#F8FAFC`, logo & identitas jelas, tanpa distraksi navigasi, langsung fokus pada input `NIK atau Email Kantor` + `Password` (atau form *Wajib Ganti Password Awal*).
+
+---
+
+## 6. Pola Komponen Inti
+
+Primitif lintas fitur ditempatkan di `src/shared/ui/`, sedangkan rakitan spesifik domain berada di `src/features/<domain>/components/`.
+
+### 6.1 Card List Mobile (`< md`)
+Digunakan untuk menggantikan tabel lebar pada layar HP (daftar aset, riwayat pinjaman, inbox approval, daftar tiket):
+- **Baris Atas:** Nomor dokumen / kode aset (`font-mono text-xs text-slate-600`) di kiri + `StatusBadge` (`whitespace-nowrap`) di kanan.
+- **Baris Tengah:** Judul utama (`16px semibold`, maks. 2 baris) + 2–3 baris info kunci berlabel jelas (mis. *Jatuh Tempo*, *Divisi Tujuan*, atau *Denda Berjalan*).
+- **Baris Bawah (Aksi):** Maksimal 1 tombol utama penuh atau 2 tombol berdampingan (`min-h-11`, `gap-2`), dipisahkan garis tipis `border-t border-slate-100 pt-3`.
+
+### 6.2 Tabel Responsif Desktop (`>= md`)
+Digunakan pada layar tablet lanskap & desktop HR/GA/Admin:
+- Dibungkus kontainer `overflow-x-auto rounded-xl border border-slate-200 bg-white`.
+- Header tabel: `bg-slate-100 text-slate-700 text-xs font-semibold uppercase tracking-wide`.
+- Sel kode/nomor memakai `font-mono`, sel angka/rupiah memakai `font-mono tabular-nums text-right`.
+- Status eskalasi atau keterlambatan menonjol lewat `StatusBadge` tanpa mewarnai seluruh baris secara berlebihan.
+
+### 6.3 Badge Status (`StatusBadge`)
+- Struktur: `<span class="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold whitespace-nowrap">`.
+- Tidak pernah memotong teks ke baris kedua (`whitespace-nowrap`); gunakan label baku singkat dari tabel §2.2.
+
+### 6.4 Form Input & Validasi Ramah Lapangan
+- **Struktur Wajib per Field (`FormField`):**
+  1. `<label htmlFor={id}>` permanen di atas input (`14px font-semibold text-slate-800`), tanda `*` merah dengan `aria-hidden="true"` untuk field wajib (disertai atribut `required`).
+  2. Petunjuk singkat opsional (`13px text-slate-600`) tepat di bawah label bila ada aturan khusus (mis. *"Maks. 7 hari pinjam — JPG/PNG/PDF maks. 5 MB"*).
+  3. Kontrol input tinggi `48px` (`min-h-12 px-3.5 text-base`), `border-slate-400` (`#94A3B8`), fokus `focus-visible:ring-2 focus-visible:ring-teal-700`, dan atribut keyboard mobile yang sesuai (`inputMode="numeric"` untuk angka/tarif, `autoComplete="username"` untuk NIK/email, `autoComplete="current-password"` / `"new-password"` untuk sandi).
+  4. Pesan error spesifik di bawah input (`text-sm font-medium text-red-700` dengan ikon peringatan kecil), terhubung lewat `aria-invalid="true"` dan `aria-describedby="{id}-error"`.
+- **Focusable Error Summary (`ErrorSummary`):**
+  - Bila form dengan banyak field gagal disubmit, tampilkan kotak ringkasan di puncak form (`role="alert"`, `tabIndex={-1}`, fokus dipindahkan ke sini saat gagal submit) berisi daftar tautan langsung ke masing-masing input yang perlu diperbaiki, sambil tetap mempertahankan pesan error inline di tiap field.
+- **Anti Double-Submit:** Tombol submit wajib berubah ke state `disabled` + spinner SVG tipis + teks progres (*"Menyimpan..."* / *"Mengirim..."*) selama Server Action berjalan.
+
+### 6.5 Empty State & Error State
+- **Empty State (`EmptyState`):**
+  - Kotak terpusat `rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center`.
+  - Memuat ikon Phosphor `36px` berwarna `text-slate-400`, judul lugas (*"Belum ada pengajuan aktif"*), penjelasan 1 kalimat, dan tombol CTA langsung bila pengguna berhak membuat data baru.
+- **Error State & Akses Ditolak:**
+  - Menyampaikan masalah tanpa stack-trace teknis (*"Gagal memuat daftar aset"* atau *"Akun tidak aktif, hubungi HR"*), disertai langkah pemulihan nyata (tombol *"Muat Ulang"* atau *"Kembali ke Beranda"*).
+
+### 6.6 Dokumen Cetak Bukti Peminjaman (`PINJ/YYYY/XXXX`)
+- Layout khusus cetak A4 / PDF memakai latar putih murni `#FFFFFF`, teks hitam `#000000`, border tabel hitam/abu tegas `1px` (tetap tajam meski dicetak printer hitam-putih kantor/gudang), nomor dokumen & tarif denda dari snapshot/setting dalam `JetBrains Mono`, serta dua kolom tanda tangan basah (*Peminjam* & *Petugas GA/HR*).
