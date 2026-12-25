@@ -1,0 +1,137 @@
+import fs from "node:fs";
+import path from "node:path";
+import { getTableName, isTable } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import * as schema from "@/db/schema";
+
+const EXPECTED_TABLES = [
+  // Better Auth (4)
+  "user",
+  "session",
+  "account",
+  "verification",
+  // Organization (3)
+  "departments",
+  "employees",
+  "employment_histories",
+  // System & In-App Notifications (6)
+  "system_settings",
+  "approval_rules",
+  "document_sequences",
+  "audit_logs",
+  "notifications",
+  "announcements",
+  // Assets (3)
+  "asset_categories",
+  "assets",
+  "asset_loans",
+  // HR Requests & Escalation (4)
+  "leave_balances",
+  "requests",
+  "request_approvals",
+  "approver_delegations",
+  // Ticketing (2)
+  "tickets",
+  "ticket_comments",
+] as const;
+
+const EXPECTED_ENUMS = [
+  "userRoleEnum",
+  "employmentStatusEnum",
+  "rehireStatusEnum",
+  "assetStatusEnum",
+  "loanStatusEnum",
+  "requestTypeEnum",
+  "requestStatusEnum",
+  "ticketPriorityEnum",
+  "ticketStatusEnum",
+] as const;
+
+function readAllMigrationsSql(): string {
+  const migrationsDir = path.resolve(process.cwd(), "src/db/migrations");
+  if (!fs.existsSync(migrationsDir)) {
+    throw new Error("Directory src/db/migrations does not exist");
+  }
+  const sqlFiles = fs
+    .readdirSync(migrationsDir)
+    .filter((file) => file.endsWith(".sql"))
+    .sort();
+  if (sqlFiles.length < 2) {
+    throw new Error(
+      `Expected at least 2 SQL migration files, found ${sqlFiles.length}`,
+    );
+  }
+  return sqlFiles
+    .map((file) => fs.readFileSync(path.join(migrationsDir, file), "utf8"))
+    .join("\n");
+}
+
+describe("db/schema & offline SQL migrations", () => {
+  it("exports all 22 tables and 9 enums from src/db/schema/index.ts", () => {
+    const exportedTableNames = Object.values(schema)
+      .filter((value) => isTable(value))
+      .map((table) => getTableName(table));
+
+    for (const tableName of EXPECTED_TABLES) {
+      expect(exportedTableNames).toContain(tableName);
+    }
+    expect(new Set(exportedTableNames).size).toBe(EXPECTED_TABLES.length);
+
+    for (const enumExport of EXPECTED_ENUMS) {
+      expect(schema[enumExport]).toBeDefined();
+    }
+  });
+
+  it("includes required indexes, check constraints, and append-only audit_logs protection", () => {
+    const sql = readAllMigrationsSql();
+
+    // Anti double-borrow partial unique index
+    expect(sql).toMatch(
+      /CREATE UNIQUE INDEX "idx_unique_active_asset_loan" ON "asset_loans"/,
+    );
+    expect(sql).toContain("dipinjam");
+    expect(sql).toContain("terlambat");
+
+    // Loan date check constraint
+    expect(sql).toContain("chk_loan_dates");
+
+    // Escalation scan partial index
+    expect(sql).toContain("idx_requests_escalation_scan");
+    expect(sql).toContain("waiting_lead");
+
+    // Unread notifications index
+    expect(sql).toContain("idx_notifications_unread");
+
+    // Double append-only protection on audit_logs (REVOKE + TRIGGER)
+    expect(sql).toMatch(/REVOKE UPDATE,\s*DELETE ON "audit_logs" FROM PUBLIC/i);
+    expect(sql).toContain("trg_audit_logs_append_only");
+    expect(sql).toMatch(
+      /BEFORE UPDATE OR DELETE ON "audit_logs"/i,
+    );
+  });
+
+  it("enforces zero hard-delete (no ON DELETE CASCADE on domain/history tables)", () => {
+    const sql = readAllMigrationsSql();
+    const statements = sql.split("--> statement-breakpoint");
+
+    const protectedTargets = [
+      '"employees"',
+      '"departments"',
+      '"assets"',
+      '"asset_loans"',
+      '"requests"',
+      '"tickets"',
+      '"audit_logs"',
+    ];
+
+    for (const statement of statements) {
+      if (!/ON DELETE cascade/i.test(statement)) {
+        continue;
+      }
+      for (const target of protectedTargets) {
+        expect(statement).not.toContain(`REFERENCES "public".${target}`);
+        expect(statement).not.toContain(`REFERENCES ${target}`);
+      }
+    }
+  });
+});
