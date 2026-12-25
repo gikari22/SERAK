@@ -1,3 +1,6 @@
+import "@fontsource-variable/lexend";
+import "@fontsource-variable/source-sans-3";
+import "@fontsource-variable/jetbrains-mono";
 import type { Metadata } from "next";
 import "./globals.css";
 
@@ -15,7 +18,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">
+      <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         {children}
       </body>
     </html>
