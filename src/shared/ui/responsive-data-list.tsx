@@ -1,0 +1,94 @@
+import type { ReactNode } from "react";
+
+export interface DataColumn<T> {
+  key: string;
+  header: string;
+  align?: "left" | "right" | "center";
+  className?: string;
+  render: (item: T) => ReactNode;
+}
+
+export interface ResponsiveDataListProps<T> {
+  items: readonly T[];
+  keyExtractor: (item: T) => string;
+  columns: ReadonlyArray<DataColumn<T>>;
+  renderMobileCard: (item: T) => ReactNode;
+  emptyState: ReactNode;
+}
+
+const ALIGN_CLASS: Record<"left" | "right" | "center", string> = {
+  left: "text-left",
+  right: "text-right",
+  center: "text-center",
+};
+
+export function ResponsiveDataList<T>({
+  items,
+  keyExtractor,
+  columns,
+  renderMobileCard,
+  emptyState,
+}: ResponsiveDataListProps<T>) {
+  if (items.length === 0) {
+    return <>{emptyState}</>;
+  }
+
+  return (
+    <>
+      {/* Mobile stacked cards (< md) */}
+      <div className="space-y-3 md:hidden">
+        {items.map((item) => (
+          <div key={keyExtractor(item)}>{renderMobileCard(item)}</div>
+        ))}
+      </div>
+
+      {/* Desktop responsive table (>= md) */}
+      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
+        <table className="w-full border-collapse text-sm">
+          <thead className="bg-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-700">
+            <tr>
+              {columns.map((column) => (
+                <th
+                  key={column.key}
+                  scope="col"
+                  className={[
+                    "px-4 py-3",
+                    ALIGN_CLASS[column.align ?? "left"],
+                    column.className ?? "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                >
+                  {column.header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200">
+            {items.map((item) => (
+              <tr
+                key={keyExtractor(item)}
+                className="transition-colors hover:bg-slate-50"
+              >
+                {columns.map((column) => (
+                  <td
+                    key={column.key}
+                    className={[
+                      "px-4 py-3.5 align-middle text-slate-900",
+                      ALIGN_CLASS[column.align ?? "left"],
+                      column.className ?? "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  >
+                    {column.render(item)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
