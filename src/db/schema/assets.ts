@@ -21,7 +21,12 @@ export const assetCategories = pgTable("asset_categories", {
     precision: 12,
     scale: 2,
   }),
+  maxLoanDaysOverride: integer("max_loan_days_override"),
+  gracePeriodDaysOverride: integer("grace_period_days_override"),
   createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
 });

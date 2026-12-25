@@ -38,7 +38,14 @@ function createAuthInstance() {
         verify: async ({ hash, password }) => verifyPassword(hash, password),
       },
     },
-    plugins: [username(), nextCookies()],
+    plugins: [
+      username({
+        minUsernameLength: 2,
+        maxUsernameLength: 32,
+        usernameValidator: (value) => /^[a-zA-Z0-9._/-]+$/.test(value),
+      }),
+      nextCookies(),
+    ],
     session: {
       expiresIn: 60 * 60 * 8, // 8 jam
       updateAge: 60 * 15, // rolling refresh tiap 15 menit

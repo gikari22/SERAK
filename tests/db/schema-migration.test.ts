@@ -80,10 +80,19 @@ describe("db/schema & offline SQL migrations", () => {
     for (const enumExport of EXPECTED_ENUMS) {
       expect(schema[enumExport]).toBeDefined();
     }
+
+    expect(schema.assetCategories.dailyFineOverride).toBeDefined();
+    expect(schema.assetCategories.maxLoanDaysOverride).toBeDefined();
+    expect(schema.assetCategories.gracePeriodDaysOverride).toBeDefined();
+    expect(schema.assetCategories.updatedAt).toBeDefined();
   });
 
   it("includes required indexes, check constraints, and append-only audit_logs protection", () => {
     const sql = readAllMigrationsSql();
+
+    // Asset category policy override columns
+    expect(sql).toContain("max_loan_days_override");
+    expect(sql).toContain("grace_period_days_override");
 
     // Anti double-borrow partial unique index
     expect(sql).toMatch(

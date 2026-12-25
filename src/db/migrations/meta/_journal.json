@@ -15,6 +15,13 @@
       "when": 1798182033525,
       "tag": "0001_audit_logs_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798184142409,
+      "tag": "0002_asset_category_policy_overrides",
+      "breakpoints": true
     }
   ]
 }
