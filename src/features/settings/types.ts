@@ -1,0 +1,60 @@
+import type {
+  AssetLoanPolicySetting,
+  TicketSlaHoursSetting,
+} from "@/shared/constants/defaults";
+
+export type ApprovalRequestType =
+  | "permit"
+  | "overtime"
+  | "attendance_fix"
+  | "leave";
+
+export interface AssetCategoryPolicyOverride {
+  dailyFineOverride: string | number | null;
+  maxLoanDaysOverride: number | null;
+  gracePeriodDaysOverride: number | null;
+}
+
+export interface EffectiveAssetLoanPolicy {
+  maxLoanDays: number;
+  fineEnabled: boolean;
+  dailyFine: number;
+  gracePeriodDays: number;
+}
+
+export interface AssetCategoryRecord {
+  id: string;
+  name: string;
+  dailyFineOverride: string | null;
+  maxLoanDaysOverride: number | null;
+  gracePeriodDaysOverride: number | null;
+  updatedAt: string;
+}
+
+export interface ApprovalRuleRecord {
+  id: string;
+  requestType: ApprovalRequestType;
+  warningAfterMinutes: number;
+  escalateAfterMinutes: number;
+  isActive: boolean;
+}
+
+export interface AdminSettingsBundle {
+  assetLoanPolicy: AssetLoanPolicySetting;
+  assetCategories: AssetCategoryRecord[];
+  approvalRules: ApprovalRuleRecord[];
+  ticketSlaHours: TicketSlaHoursSetting;
+}
+
+export interface SettingsActionState {
+  success?: string;
+  error?: string;
+  fieldErrors?: Record<string, string>;
+}
+
+export const REQUEST_TYPE_LABELS: Record<ApprovalRequestType, string> = {
+  permit: "Izin",
+  overtime: "Lembur (SPL)",
+  attendance_fix: "Koreksi Absen",
+  leave: "Cuti Tahunan",
+};

@@ -1,0 +1,49 @@
+import { redirect } from "next/navigation";
+import { ForbiddenError } from "@/shared/lib/errors";
+import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { getAdminSettingsBundle } from "@/features/settings/queries";
+import { ApprovalRulesForm } from "@/features/settings/components/approval-rules-form";
+import { AssetPolicyForm } from "@/features/settings/components/asset-policy-form";
+import { CategoryOverrideManager } from "@/features/settings/components/category-override-manager";
+import { TicketSlaForm } from "@/features/settings/components/ticket-sla-form";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminSettingsPage() {
+  let forbidden = false;
+
+  try {
+    await requireActiveEmployee({ roles: ["admin"] });
+  } catch (error) {
+    if (error instanceof ForbiddenError) {
+      forbidden = true;
+    } else {
+      throw error;
+    }
+  }
+
+  if (forbidden) {
+    redirect("/dashboard");
+  }
+
+  const bundle = await getAdminSettingsBundle();
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900">
+          Pengaturan Sistem
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Atur seluruh parameter operasional secara dinamis tanpa mengubah kode.
+          Setiap perubahan tercatat otomatis di audit log.
+        </p>
+      </div>
+
+      <AssetPolicyForm initialPolicy={bundle.assetLoanPolicy} />
+      <CategoryOverrideManager categories={bundle.assetCategories} />
+      <ApprovalRulesForm rules={bundle.approvalRules} />
+      <TicketSlaForm initialSla={bundle.ticketSlaHours} />
+    </div>
+  );
+}

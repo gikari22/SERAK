@@ -1,0 +1,107 @@
+import { asc, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { approvalRules, assetCategories, systemSettings } from "@/db/schema";
+import {
+  DEFAULT_APPROVAL_RULES,
+  DEFAULT_ASSET_LOAN_POLICY,
+  DEFAULT_TICKET_SLA_HOURS,
+  SYSTEM_SETTING_KEYS,
+  type AssetLoanPolicySetting,
+  type TicketSlaHoursSetting,
+} from "@/shared/constants/defaults";
+import type {
+  AdminSettingsBundle,
+  ApprovalRuleRecord,
+  AssetCategoryRecord,
+} from "@/features/settings/types";
+
+export async function getGlobalAssetLoanPolicy(): Promise<AssetLoanPolicySetting> {
+  const [row] = await getDb()
+    .select({ valueJson: systemSettings.valueJson })
+    .from(systemSettings)
+    .where(eq(systemSettings.key, SYSTEM_SETTING_KEYS.ASSET_LOAN_POLICY))
+    .limit(1);
+
+  if (!row?.valueJson || typeof row.valueJson !== "object") {
+    return { ...DEFAULT_ASSET_LOAN_POLICY };
+  }
+
+  return {
+    ...DEFAULT_ASSET_LOAN_POLICY,
+    ...(row.valueJson as Partial<AssetLoanPolicySetting>),
+  };
+}
+
+export async function getTicketSlaSettings(): Promise<TicketSlaHoursSetting> {
+  const [row] = await getDb()
+    .select({ valueJson: systemSettings.valueJson })
+    .from(systemSettings)
+    .where(eq(systemSettings.key, SYSTEM_SETTING_KEYS.TICKET_SLA_HOURS))
+    .limit(1);
+
+  if (!row?.valueJson || typeof row.valueJson !== "object") {
+    return { ...DEFAULT_TICKET_SLA_HOURS };
+  }
+
+  return {
+    ...DEFAULT_TICKET_SLA_HOURS,
+    ...(row.valueJson as Partial<TicketSlaHoursSetting>),
+  };
+}
+
+export async function listAssetCategories(): Promise<AssetCategoryRecord[]> {
+  const rows = await getDb()
+    .select({
+      id: assetCategories.id,
+      name: assetCategories.name,
+      dailyFineOverride: assetCategories.dailyFineOverride,
+      maxLoanDaysOverride: assetCategories.maxLoanDaysOverride,
+      gracePeriodDaysOverride: assetCategories.gracePeriodDaysOverride,
+      updatedAt: assetCategories.updatedAt,
+    })
+    .from(assetCategories)
+    .orderBy(asc(assetCategories.name));
+
+  return rows.map((row) => ({
+    ...row,
+    updatedAt: row.updatedAt.toISOString(),
+  }));
+}
+
+export async function listApprovalRules(): Promise<ApprovalRuleRecord[]> {
+  const rows = await getDb()
+    .select({
+      id: approvalRules.id,
+      requestType: approvalRules.requestType,
+      warningAfterMinutes: approvalRules.warningAfterMinutes,
+      escalateAfterMinutes: approvalRules.escalateAfterMinutes,
+      isActive: approvalRules.isActive,
+    })
+    .from(approvalRules);
+
+  const orderMap = new Map(
+    DEFAULT_APPROVAL_RULES.map((item, idx) => [item.requestType, idx]),
+  );
+
+  return rows.sort(
+    (a, b) =>
+      (orderMap.get(a.requestType) ?? 99) - (orderMap.get(b.requestType) ?? 99),
+  );
+}
+
+export async function getAdminSettingsBundle(): Promise<AdminSettingsBundle> {
+  const [assetLoanPolicy, categories, rules, ticketSlaHours] =
+    await Promise.all([
+      getGlobalAssetLoanPolicy(),
+      listAssetCategories(),
+      listApprovalRules(),
+      getTicketSlaSettings(),
+    ]);
+
+  return {
+    assetLoanPolicy,
+    assetCategories: categories,
+    approvalRules: rules,
+    ticketSlaHours,
+  };
+}
