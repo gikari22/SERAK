@@ -4,7 +4,9 @@ import {
   GearSix,
   Key,
   Megaphone,
+  CalendarBlank,
   Package,
+  Ticket,
   UsersThree,
 } from "@phosphor-icons/react/ssr";
 import { getDb } from "@/db";
@@ -127,7 +129,15 @@ export default async function DashboardPage() {
       >
         <Link href="/assets" className={actionClass}>
           <Package size={20} weight="regular" className={iconClass} aria-hidden="true" />
-          <span>Pinjam Aset (Segera Fase 1C)</span>
+          <span>Aset & Pinjaman</span>
+        </Link>
+        <Link href="/requests" className={actionClass}>
+          <CalendarBlank size={20} weight="regular" className={iconClass} aria-hidden="true" />
+          <span>Pengajuan HR</span>
+        </Link>
+        <Link href="/tickets" className={actionClass}>
+          <Ticket size={20} weight="regular" className={iconClass} aria-hidden="true" />
+          <span>Tiket Divisi</span>
         </Link>
         <Link href="/change-password" className={actionClass}>
           <Key size={20} weight="regular" className={iconClass} aria-hidden="true" />

@@ -3,8 +3,8 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { m } from "motion/react";
 import {
-  Bell,
   CalendarBlank,
   CheckSquareOffset,
   GearSix,
@@ -16,6 +16,13 @@ import {
 import type { UserRole } from "@/shared/constants/roles";
 import { ROLE_LABELS } from "@/shared/lib/format";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
+import { NAV_INDICATOR_TRANSITION } from "@/shared/ui/motion-presets";
+import { PageTransition } from "@/shared/ui/motion-provider";
+import {
+  NotificationBellButton,
+  NotificationPanel,
+  useNotificationsCenter,
+} from "@/features/notifications/components/notification-center";
 
 interface NavItem {
   href: string;
@@ -131,6 +138,8 @@ export function PortalShell({
   children,
 }: PortalShellProps) {
   const pathname = usePathname();
+  const notif = useNotificationsCenter(unreadNotificationCount);
+
   const sidebarItems = SIDEBAR_NAV_ITEMS.filter((item) =>
     item.roles.includes(employee.role),
   );
@@ -156,22 +165,12 @@ export function PortalShell({
   const currentTitle =
     SIDEBAR_NAV_ITEMS.find((item) => isActive(item.href))?.label ?? "SERAK";
 
-  const unreadDot = (
-    <>
-      <span className="sr-only" role="status" aria-atomic="true">
-        {unreadNotificationCount} notifikasi belum dibaca
-      </span>
-      {unreadNotificationCount > 0 ? (
-        <span
-          aria-hidden="true"
-          className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-orange-600 ring-2 ring-white"
-        />
-      ) : null}
-    </>
-  );
-
   return (
     <div className="min-h-screen bg-slate-50">
+      <span className="sr-only" role="status" aria-atomic="true">
+        {notif.unreadCount} notifikasi belum dibaca
+      </span>
+
       {/* Desktop Sidebar (240px) — Dr. Doom Green */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-teal-700 text-white lg:flex">
         <div className="bg-blueprint flex h-16 items-center gap-3 border-b border-white/10 px-5">
@@ -209,10 +208,18 @@ export function PortalShell({
                         "relative flex min-h-11 items-center gap-3 px-5 text-sm font-semibold transition-colors",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white",
                         active
-                          ? "bg-white/10 text-white before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-white"
+                          ? "bg-white/10 text-white"
                           : "text-teal-100 hover:bg-white/5 hover:text-white",
                       ].join(" ")}
                     >
+                      {active ? (
+                        <m.span
+                          layoutId="portal-sidebar-active-indicator"
+                          aria-hidden="true"
+                          transition={NAV_INDICATOR_TRANSITION}
+                          className="absolute inset-y-0 left-0 w-[3px] bg-white"
+                        />
+                      ) : null}
                       <NavIcon icon={item.icon} active={active} size={20} />
                       <span className="truncate">{item.label}</span>
                     </Link>
@@ -241,13 +248,11 @@ export function PortalShell({
             {currentTitle}
           </p>
           <div className="flex items-center gap-3">
-            <div
-              className="relative flex min-h-11 min-w-11 items-center justify-center rounded-md text-slate-700"
-              title="Notifikasi in-app"
-            >
-              <Bell size={22} weight="regular" aria-hidden="true" />
-              {unreadDot}
-            </div>
+            <NotificationBellButton
+              unreadCount={notif.unreadCount}
+              isOpen={notif.isOpen}
+              onToggle={() => notif.setIsOpen((prev) => !prev)}
+            />
             <div className="w-32">{logoutSlot}</div>
           </div>
         </header>
@@ -269,18 +274,31 @@ export function PortalShell({
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <div className="relative flex min-h-11 min-w-11 items-center justify-center rounded-md text-slate-700">
-              <Bell size={22} weight="regular" aria-hidden="true" />
-              {unreadDot}
-            </div>
+            <NotificationBellButton
+              unreadCount={notif.unreadCount}
+              isOpen={notif.isOpen}
+              onToggle={() => notif.setIsOpen((prev) => !prev)}
+            />
             {mobileLogoutSlot}
           </div>
         </header>
 
         <main className="mx-auto w-full max-w-7xl px-4 py-4 pb-24 sm:px-6 sm:py-6 lg:px-8 lg:pb-8">
-          {children}
+          <PageTransition routeKey={pathname}>{children}</PageTransition>
         </main>
       </div>
+
+      {/* In-App Notification Popover/Drawer */}
+      <NotificationPanel
+        isOpen={notif.isOpen}
+        onClose={() => notif.setIsOpen(false)}
+        items={notif.items}
+        unreadCount={notif.unreadCount}
+        filter={notif.filter}
+        onFilterChange={notif.setFilter}
+        onMarkAsRead={notif.markAsRead}
+        onMarkAllAsRead={notif.markAllAsRead}
+      />
 
       {/* Mobile Bottom Navigation */}
       <nav
@@ -299,10 +317,18 @@ export function PortalShell({
                     "relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition-colors",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700",
                     active
-                      ? "text-teal-700 before:absolute before:inset-x-3 before:top-0 before:h-[3px] before:bg-teal-700"
+                      ? "text-teal-700"
                       : "text-slate-600 hover:text-slate-900",
                   ].join(" ")}
                 >
+                  {active ? (
+                    <m.span
+                      layoutId="portal-bottomnav-active-indicator"
+                      aria-hidden="true"
+                      transition={NAV_INDICATOR_TRANSITION}
+                      className="absolute inset-x-3 top-0 h-[3px] bg-teal-700"
+                    />
+                  ) : null}
                   <NavIcon icon={item.icon} active={active} size={22} />
                   <span className="truncate">{item.mobileLabel}</span>
                 </Link>

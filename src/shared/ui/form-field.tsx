@@ -8,7 +8,12 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
+import { AnimatePresence, m } from "motion/react";
 import { WarningCircle } from "@phosphor-icons/react/ssr";
+import {
+  ERROR_SUMMARY_TRANSITION,
+  ERROR_SUMMARY_VARIANTS,
+} from "@/shared/ui/motion-presets";
 
 const CONTROL_BASE_CLASS =
   "w-full rounded-md border bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:border-teal-700 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed";
@@ -171,48 +176,54 @@ export function ErrorSummary({
     }
   }, [errors.length, signature]);
 
-  if (errors.length === 0) {
-    return null;
-  }
-
   return (
-    <div
-      ref={containerRef}
-      role="alert"
-      tabIndex={-1}
-      aria-labelledby="error-summary-heading"
-      className="rounded-lg border border-l-[3px] border-red-300 border-l-red-600 bg-red-50 p-4 text-red-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
-    >
-      <div className="flex items-center gap-2">
-        <WarningCircle
-          size={20}
-          weight="regular"
-          aria-hidden="true"
-          className="shrink-0 text-red-700"
-        />
-        <h2
-          id="error-summary-heading"
-          className="font-heading text-sm font-semibold text-red-900"
+    <AnimatePresence>
+      {errors.length > 0 ? (
+        <m.div
+          key="error-summary"
+          ref={containerRef}
+          role="alert"
+          tabIndex={-1}
+          aria-labelledby="error-summary-heading"
+          variants={ERROR_SUMMARY_VARIANTS}
+          initial="initial"
+          animate="animate"
+          exit="exit"
+          transition={ERROR_SUMMARY_TRANSITION}
+          className="rounded-lg border border-l-[3px] border-red-300 border-l-red-600 bg-red-50 p-4 text-red-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
         >
-          {title}
-        </h2>
-      </div>
-      <ul className="mt-2 list-disc space-y-1 pl-6 text-sm text-red-800">
-        {errors.map((err, index) => (
-          <li key={`${err.fieldId ?? "general"}-${index}`}>
-            {err.fieldId ? (
-              <a
-                href={`#${err.fieldId}`}
-                className="font-medium underline underline-offset-2 hover:text-red-950"
-              >
-                {err.message}
-              </a>
-            ) : (
-              err.message
-            )}
-          </li>
-        ))}
-      </ul>
-    </div>
+          <div className="flex items-center gap-2">
+            <WarningCircle
+              size={20}
+              weight="regular"
+              aria-hidden="true"
+              className="shrink-0 text-red-700"
+            />
+            <h2
+              id="error-summary-heading"
+              className="font-heading text-sm font-semibold text-red-900"
+            >
+              {title}
+            </h2>
+          </div>
+          <ul className="mt-2 list-disc space-y-1 pl-6 text-sm text-red-800">
+            {errors.map((err, index) => (
+              <li key={`${err.fieldId ?? "general"}-${index}`}>
+                {err.fieldId ? (
+                  <a
+                    href={`#${err.fieldId}`}
+                    className="font-medium underline underline-offset-2 hover:text-red-950"
+                  >
+                    {err.message}
+                  </a>
+                ) : (
+                  err.message
+                )}
+              </li>
+            ))}
+          </ul>
+        </m.div>
+      ) : null}
+    </AnimatePresence>
   );
 }

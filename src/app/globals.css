@@ -84,6 +84,7 @@
     text-transform: uppercase;
   }
 }
+
 @layer base {
   html,
   body {
@@ -124,5 +125,22 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body:has(#serak-print-root) > *:not(#serak-print-root) {
+    display: none !important;
+  }
+
+  #serak-print-root {
+    display: block !important;
+    background: #ffffff !important;
+    color: #000000 !important;
   }
 }

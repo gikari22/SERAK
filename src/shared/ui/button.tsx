@@ -1,4 +1,11 @@
+"use client";
+
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { m } from "motion/react";
+import {
+  BUTTON_TAP_SCALE,
+  BUTTON_TAP_TRANSITION,
+} from "@/shared/ui/motion-presets";
 
 export type ButtonVariant =
   | "primary"
@@ -48,15 +55,24 @@ export function Button({
   ...props
 }: ButtonProps) {
   const isDisabled = disabled || isLoading;
+  const {
+    onAnimationStart: _onAnimationStart,
+    onDrag: _onDrag,
+    onDragStart: _onDragStart,
+    onDragEnd: _onDragEnd,
+    ...motionSafeProps
+  } = props;
 
   return (
-    <button
+    <m.button
       type={type}
       disabled={isDisabled}
+      whileTap={isDisabled ? undefined : BUTTON_TAP_SCALE}
+      transition={BUTTON_TAP_TRANSITION}
       className={[
         "inline-flex cursor-pointer items-center justify-center gap-2 rounded-md font-semibold transition-colors duration-150",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-        "active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100",
+        "disabled:cursor-not-allowed disabled:opacity-60",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         fullWidth ? "w-full" : "",
@@ -64,7 +80,7 @@ export function Button({
       ]
         .filter(Boolean)
         .join(" ")}
-      {...props}
+      {...motionSafeProps}
     >
       {isLoading ? (
         <>
@@ -93,6 +109,6 @@ export function Button({
       ) : (
         children
       )}
-    </button>
+    </m.button>
   );
 }

@@ -1,0 +1,84 @@
+/**
+ * Tipe domain aset & peminjaman selaras dengan `src/db/schema/assets.ts`
+ * dan enum di `src/db/schema/enums.ts`.
+ */
+export type AssetStatus = "tersedia" | "dipinjam" | "rusak";
+
+export type LoanStatus =
+  | "draft"
+  | "dipinjam"
+  | "terlambat"
+  | "dikembalikan"
+  | "dibatalkan";
+
+export type CatalogStatusFilter =
+  | "all"
+  | "tersedia"
+  | "dipinjam"
+  | "terlambat"
+  | "rusak";
+
+export type LoanStatusFilter =
+  | "all"
+  | "draft"
+  | "dipinjam"
+  | "terlambat"
+  | "dikembalikan"
+  | "dibatalkan";
+
+export interface AssetCategoryRecord {
+  id: string;
+  name: string;
+  dailyFineOverride: number | null;
+  maxLoanDaysOverride: number | null;
+  gracePeriodDaysOverride: number | null;
+}
+
+export interface AssetCatalogItem {
+  id: string;
+  code: string;
+  name: string;
+  categoryId: string;
+  categoryName: string;
+  status: AssetStatus;
+  conditionNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AssetLoanRecord {
+  id: string;
+  loanNo: string;
+  employeeId: string;
+  borrowerNik: string;
+  borrowerName: string;
+  borrowerDepartment: string;
+  assetId: string;
+  assetCode: string;
+  assetName: string;
+  categoryId: string;
+  categoryName: string;
+  dateBorrow: string;
+  dateDue: string;
+  dateReturn: string | null;
+  status: LoanStatus;
+  notes: string | null;
+  dailyFineSnapshot: number | null;
+  lateDaysSnapshot: number | null;
+  fineAmountSnapshot: number | null;
+  confirmedByName: string | null;
+  returnedByName: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface LoanFinePreview {
+  rawOverdueDays: number;
+  gracePeriodDays: number;
+  lateDays: number;
+  effectiveDailyFine: number;
+  fineEnabled: boolean;
+  fineAmount: number;
+  maxLoanDays: number;
+  isOverdue: boolean;
+}
