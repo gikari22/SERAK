@@ -20,26 +20,28 @@
 
 ## 2. Palet Warna & Semantic Tokens
 
-Gaya visual: **Minimalism & Swiss Utilitarian** — kanvas terang bersih (`#F8FAFC`), kartu putih tegas (`#FFFFFF`), aksen utama **Deep Operational Teal**, dan aksen darurat/eskalasi **Industrial Action Orange**.
+Gaya visual: **Architectural Utilitarian — "Dr. Doom Green"**. Tetap **light mode kontras tinggi** untuk lapangan: kanvas abu kehijauan `#F3F5F4`, kartu putih bergaris tegas `#CFD8D4`, aksen utama **Imperial Emerald `#0E3B2C`**, dan **Muted Brass `#B45309`** khusus untuk highlight/peringatan. Aksen oranye generik `#EA580C` **dihapus total**.
 
 ### 2.1 Token Warna Inti (Brand & Neutral Surfaces)
 
 | Token CSS (`@theme`) | Hex | Kontras / Pasangan | Kegunaan Utama |
 | :--- | :--- | :--- | :--- |
-| `--color-background` | `#F8FAFC` | Teks `#0F172A` (17.4:1) | Kanvas latar belakang aplikasi (`(portal)` & `(auth)`) |
-| `--color-surface` | `#FFFFFF` | Teks `#0F172A` (19.3:1) | Kartu konten, panel form, bottom nav, sidebar, modal |
-| `--color-surface-muted` | `#F1F5F9` | Teks `#334155` (10.1:1) | Header tabel desktop, kotak ringkasan read-only, skeleton |
-| `--color-foreground` | `#0F172A` | di atas `#FFFFFF` / `#F8FAFC` | Teks utama, judul halaman, nilai input form |
-| `--color-foreground-muted` | `#475569` | di atas `#FFFFFF` (7.5:1 — AAA) | Label sekunder, timestamp, keterangan bantu |
-| `--color-border` | `#E2E8F0` | `1px solid` | Pemisah baris tabel, border kartu standar |
-| `--color-border-strong` | `#94A3B8` | `1px solid` (3.0:1 non-text) | Border input form & tombol sekunder agar tegas di layar HP |
-| `--color-primary` | `#0F766E` | Teks `#FFFFFF` (5.4:1 — AA) | Tombol aksi utama, tab aktif, fokus utama |
-| `--color-primary-hover` | `#115E59` | Teks `#FFFFFF` (6.7:1) | Hover / pressed state tombol primary |
-| `--color-primary-soft` | `#F0FDFA` | Teks `#115E59` (6.2:1) | Latar highlight menu aktif & kotak info terpilih |
-| `--color-accent` | `#EA580C` | Teks `#FFFFFF` (3.6:1 large) / `#FFF7ED` bg | Penanda aksi mendesak & indikator eskalasi |
-| `--color-danger` | `#DC2626` | Teks `#FFFFFF` (4.8:1 — AA) | Tombol destruktif (*Reject*, *Freeze/Offboard*, *Tandai Rusak*) |
-| `--color-ring` | `#0F766E` | Outline `2px` + offset `2px` | Indikator fokus keyboard & input aktif |
+| `--color-background` | `#F3F5F4` | Teks `#1C2522` (14:1) | Kanvas aplikasi (`(portal)` & panel form `(auth)`) |
+| `--color-surface` | `#FFFFFF` | Teks `#1C2522` (16:1) | Kartu, tabel, modal, topbar, bottom nav |
+| `--color-surface-muted` | `#E8EDEB` | Teks `#35413D` | Header tabel, kotak read-only |
+| `--color-foreground` / gunmetal | `#1C2522` | di atas `#FFFFFF` | Teks utama |
+| `--color-foreground-muted` | `#46544F` | di atas `#FFFFFF` (8:1) | Label sekunder, metadata |
+| `--color-border` / steel | `#CFD8D4` | `1px solid` | Border kartu, pemisah baris tabel |
+| `--color-border-strong` | `#7F918B` | `1px solid` (≥ 3:1 non-text) | Border input & tombol sekunder |
+| `--color-primary` | `#0E3B2C` | Teks `#FFFFFF` (12:1) | Tombol utama, sidebar, panel brand auth |
+| `--color-primary-hover` | `#09291E` | Teks `#FFFFFF` | Hover tombol primary |
+| `--color-primary-active` | `#195943` | Teks `#FFFFFF` (8:1) | Active/pressed, mid-tone |
+| `--color-primary-soft` | `#EAF3EE` | Teks `#09291E` | Tint subtle: hover baris, latar terpilih |
+| `--color-accent` (brass) | `#B45309` | Teks `#FFFFFF` (5.0:1) / bg `#FBF3E6` | Highlight, peringatan, dot notifikasi |
+| `--color-danger` | `#DC2626` | Teks `#FFFFFF` (4.8:1) | Aksi destruktif |
+| `--color-ring` | `#0E3B2C` | Outline `2px` + offset `2px` | Fokus keyboard |
 
+Skala utilitas Tailwind `teal-*`, `orange-*`, dan `slate-*` dipetakan ulang di `globals.css` ke hijau Dr. Doom, brass, dan gunmetal/steel, sehingga seluruh komponen otomatis mengikuti palet tanpa warna biru-abu bawaan.
 ### 2.2 Token Status Semantik per Domain Bisnis
 
 Setiap badge status wajib memakai kombinasi **Latar + Border `1px` + Teks Kontras Tinggi (≥ 4.5:1) + Ikon SVG**.
@@ -128,12 +130,17 @@ Seluruh font di-bundle lokal melalui paket `@fontsource-variable/*` (tanpa reque
   - Desktop (`1024px+`): `32px` (`px-8 py-6`) dengan lebar kontainer maksimum `1280px` (`max-w-7xl`).
 - **Padding Internal Kartu:** `16px` (`p-4`) di mobile, `20px–24px` (`p-5` / `p-6`) di desktop.
 
-### 4.2 Border Radius & Elevasi
-- `--radius-sm`: `6px` (`rounded-md`) — `StatusBadge`, chip filter, kode mono inline.
-- `--radius-md`: `8px` (`rounded-lg`) — tombol (`Button`), `Input`, `Select`, `Textarea`.
-- `--radius-lg`: `12px` (`rounded-xl`) — `Card`, dialog konfirmasi, banner `ErrorSummary`.
-- **Elevasi:** Gunakan `border border-slate-200 bg-white` sebagai pemisah utama. Bayangan dibatasi maksimal `shadow-xs` pada kartu dan `shadow-lg` hanya untuk modal/drawer/bottom-bar mengambang.
+### 4.2 Border Radius & Elevasi (Arsitektural)
+- `--radius-sm`: `4px` — `StatusBadge`, chip, logo mark.
+- `--radius-md`: `6px` (`rounded-md`) — `Button`, tombol logout.
+- `--radius-lg`: `8px` (`rounded-lg`) — `Input`, `Select`, `Card`, tabel, modal, `ErrorSummary`.
+- `--radius-xl`/`2xl`/`3xl` dibatasi ke `8px`: tidak ada sudut lebih bulat; hindari *pill soup*.
+- **Elevasi:** kartu = `border border-slate-200 bg-white` tanpa bayangan. `shadow-sm` hanya untuk modal. Tidak ada `shadow-md`/`shadow-lg`.
 
+### 4.2.1 Hierarki Tipografi Data
+- Header tabel & label metadata: `11px`, `font-semibold`, `uppercase`, `tracking-wider` (utilitas `.label-micro`).
+- NIK, kode aset, nomor dokumen, nominal: `JetBrains Mono` + `tabular-nums`.
+- Kartu mobile memakai aksen **border kiri `3px`** sesuai status agar mudah dipindai.
 ### 4.3 Touch Target Minimal 44px
 - **Ukuran Minimal:** Seluruh elemen interaktif (tombol, tab bottom nav, baris pilihan aset, tombol aksi cepat Approve/Reject, ikon lonceng, checkbox/radio wrapper) wajib memiliki area sentuh **minimal `44×44px`** (`min-h-11 min-w-11`), dengan tinggi standar tombol utama & input di mobile **`48px`** (`min-h-12`).
 - **Jarak Aman Antar Tombol:** Minimal **`8px`** (`gap-2`) antar dua elemen sentuh bersebelahan (mis. tombol *Setujui* dan *Tolak*) untuk mencegah salah tekan.
@@ -145,17 +152,18 @@ Seluruh font di-bundle lokal melalui paket `@fontsource-variable/*` (tanpa reque
 
 ### 5.1 Shell Navigasi (`src/app/(portal)/`)
 - **Mobile (`360px–1023px`):**
-  - **Top App Bar Ringkas (`56px`):** Judul halaman saat ini di kiri, tombol lonceng `Notifikasi` (dengan indikator unread) & menu profil singkat di kanan.
-  - **Bottom Navigation Bar Tetap (`64px` + `pb-[env(safe-area-inset-bottom)]`):** Maksimal **4–5 item** berikon jelas + label singkat 1 kata (`Beranda`, `Aset`, `Pengajuan`, `Tiket`, dan `Inbox` khusus Lead/HR/Admin). Item aktif ditandai warna `--color-primary` (`#0F766E`), latar pill tipis `#F0FDFA`, dan ikon `weight="fill"`.
+  - **Top App Bar (`56px`):** wordmark SERAK + NIK mono, lonceng notifikasi, tombol keluar.
+  - **Bottom Navigation (`64px` + safe-area):** 4–5 item; item aktif ditandai **garis `3px` hijau Dr. Doom di tepi atas tab** + ikon `fill`. Touch target ≥ 48px.
 - **Desktop (`1024px+`):**
-  - *Bottom navigation* disembunyikan (`lg:hidden`).
-  - **Sidebar Kiri Ringkas (`240px`, `w-60`):** Logo **SERAK** + badge role aktif di atas, grup menu utama & menu khusus role (*Approval Inbox*, *Karyawan & Offboarding*, *Export ERP*, *Pengaturan Sistem*), serta info nama/NIK + tombol keluar di bawah.
+  - **Sidebar `240px`** berlatar **Dr. Doom Green `#0E3B2C`**, teks terang, grup berlabel mikro kapital (`OPERASIONAL`, `HR & ADMIN`), indikator aktif **garis vertikal `3px` di tepi kiri**. Footer: nama + NIK monospace.
+  - **Topbar (`64px`)** putih, border bawah `1px`, judul halaman tegas, lonceng, dan tombol Keluar.
+- **Dashboard:** header identitas (NIK mono + departemen), *action bar* tegas, lalu grid asimetris `2fr / 1fr` (ringkasan di kiri, pengumuman di kanan).
 
 ### 5.2 Shell Autentikasi (`src/app/(auth)/`)
-- Satu kartu terpusat (`max-w-sm` / `384px`) di atas latar `#F8FAFC`, logo & identitas jelas, tanpa distraksi navigasi, langsung fokus pada input `NIK atau Email Kantor` + `Password` (atau form *Wajib Ganti Password Awal*).
+- **Desktop:** *asymmetric split* — panel kiri **42%** Dr. Doom Green dengan pola grid arsitektural tipis (`.bg-blueprint`), wordmark SERAK, tagline operasional, dan detail sistem di bawah; panel kanan berisi form bersih tanpa kartu melayang.
+- **Mobile (`360px+`):** panel kiri menjadi *brand header band* hijau ringkas di atas form.
 
 ---
-
 ## 6. Pola Komponen Inti
 
 Primitif lintas fitur ditempatkan di `src/shared/ui/`, sedangkan rakitan spesifik domain berada di `src/features/<domain>/components/`.
@@ -168,7 +176,7 @@ Digunakan untuk menggantikan tabel lebar pada layar HP (daftar aset, riwayat pin
 
 ### 6.2 Tabel Responsif Desktop (`>= md`)
 Digunakan pada layar tablet lanskap & desktop HR/GA/Admin:
-- Dibungkus kontainer `overflow-x-auto rounded-xl border border-slate-200 bg-white`.
+- Dibungkus kontainer `overflow-x-auto rounded-lg border border-slate-200 bg-white`.
 - Header tabel: `bg-slate-100 text-slate-700 text-xs font-semibold uppercase tracking-wide`.
 - Sel kode/nomor memakai `font-mono`, sel angka/rupiah memakai `font-mono tabular-nums text-right`.
 - Status eskalasi atau keterlambatan menonjol lewat `StatusBadge` tanpa mewarnai seluruh baris secara berlebihan.

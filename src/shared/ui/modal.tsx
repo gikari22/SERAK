@@ -53,7 +53,7 @@ export function Modal({
         }
       }}
       className={[
-        "m-auto w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white p-0 text-slate-900 shadow-lg backdrop:bg-slate-900/50",
+        "m-auto w-[calc(100%-2rem)] rounded-lg border border-slate-200 bg-white p-0 text-slate-900 shadow-sm backdrop:bg-slate-900/60",
         maxWidthClass,
       ].join(" ")}
     >

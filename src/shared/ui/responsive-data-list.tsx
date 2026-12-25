@@ -43,16 +43,16 @@ export function ResponsiveDataList<T>({
       </div>
 
       {/* Desktop responsive table (>= md) */}
-      <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
+      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white md:block">
         <table className="w-full border-collapse text-sm">
-          <thead className="bg-slate-100 text-xs font-semibold uppercase tracking-wide text-slate-700">
+          <thead className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-700">
             <tr>
               {columns.map((column) => (
                 <th
                   key={column.key}
                   scope="col"
                   className={[
-                    "px-4 py-3",
+                    "px-4 py-2.5",
                     ALIGN_CLASS[column.align ?? "left"],
                     column.className ?? "",
                   ]
@@ -68,13 +68,13 @@ export function ResponsiveDataList<T>({
             {items.map((item) => (
               <tr
                 key={keyExtractor(item)}
-                className="transition-colors hover:bg-slate-50"
+                className="transition-colors hover:bg-teal-50/60"
               >
                 {columns.map((column) => (
                   <td
                     key={column.key}
                     className={[
-                      "px-4 py-3.5 align-middle text-slate-900",
+                      "px-4 py-2.5 align-middle text-slate-900",
                       ALIGN_CLASS[column.align ?? "left"],
                       column.className ?? "",
                     ]

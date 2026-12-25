@@ -8,7 +8,7 @@ export function Card({ className = "", children, ...props }: CardProps) {
   return (
     <div
       className={[
-        "rounded-xl border border-slate-200 bg-white shadow-xs",
+        "rounded-lg border border-slate-200 bg-white",
         className,
       ]
         .filter(Boolean)
@@ -24,7 +24,7 @@ export function CardHeader({ className = "", children, ...props }: CardProps) {
   return (
     <div
       className={[
-        "border-b border-slate-100 px-4 py-3.5 sm:px-5",
+        "border-b border-slate-200 px-4 py-3.5 sm:px-5",
         className,
       ]
         .filter(Boolean)
@@ -51,7 +51,7 @@ export function CardFooter({ className = "", children, ...props }: CardProps) {
   return (
     <div
       className={[
-        "border-t border-slate-100 px-4 py-3 sm:px-5",
+        "border-t border-slate-200 px-4 py-3 sm:px-5",
         className,
       ]
         .filter(Boolean)

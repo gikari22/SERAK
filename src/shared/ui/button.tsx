@@ -19,9 +19,9 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    "bg-teal-700 text-white border border-teal-700 hover:bg-teal-800 active:bg-teal-900 focus-visible:ring-teal-700",
+    "bg-teal-700 text-white border border-teal-700 hover:bg-teal-800 active:bg-teal-600 focus-visible:ring-teal-700",
   secondary:
-    "bg-white text-slate-900 border border-slate-400 hover:bg-slate-50 active:bg-slate-100 focus-visible:ring-teal-700",
+    "bg-white text-slate-900 border border-slate-400 hover:bg-teal-50 active:bg-teal-100 focus-visible:ring-teal-700",
   accent:
     "bg-orange-600 text-white border border-orange-600 hover:bg-orange-700 active:bg-orange-800 focus-visible:ring-orange-600",
   danger:
@@ -54,7 +54,7 @@ export function Button({
       type={type}
       disabled={isDisabled}
       className={[
-        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg font-semibold transition-colors duration-150",
+        "inline-flex cursor-pointer items-center justify-center gap-2 rounded-md font-semibold transition-colors duration-150",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
         "active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100",
         VARIANT_CLASSES[variant],

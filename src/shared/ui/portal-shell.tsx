@@ -84,6 +84,8 @@ const MOBILE_NAV_BY_ROLE: Record<UserRole, readonly string[]> = {
   admin: ["/dashboard", "/assets", "/hr/employees", "/admin/settings"],
 };
 
+const HR_ADMIN_HREFS: readonly string[] = ["/hr/employees", "/admin/settings"];
+
 function NavIcon({
   icon,
   active,
@@ -140,19 +142,47 @@ export function PortalShell({
   const isActive = (href: string) =>
     pathname === href || pathname.startsWith(`${href}/`);
 
+  const groups = [
+    {
+      label: "Operasional",
+      items: sidebarItems.filter((item) => !HR_ADMIN_HREFS.includes(item.href)),
+    },
+    {
+      label: "HR & Admin",
+      items: sidebarItems.filter((item) => HR_ADMIN_HREFS.includes(item.href)),
+    },
+  ].filter((group) => group.items.length > 0);
+
+  const currentTitle =
+    SIDEBAR_NAV_ITEMS.find((item) => isActive(item.href))?.label ?? "SERAK";
+
+  const unreadDot = (
+    <>
+      <span className="sr-only" role="status" aria-atomic="true">
+        {unreadNotificationCount} notifikasi belum dibaca
+      </span>
+      {unreadNotificationCount > 0 ? (
+        <span
+          aria-hidden="true"
+          className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-orange-600 ring-2 ring-white"
+        />
+      ) : null}
+    </>
+  );
+
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Desktop Sidebar (240px) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex">
-        <div className="flex h-16 items-center gap-3 border-b border-slate-200 px-5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-700 font-heading text-base font-bold text-white">
+      {/* Desktop Sidebar (240px) — Dr. Doom Green */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-teal-700 text-white lg:flex">
+        <div className="bg-blueprint flex h-16 items-center gap-3 border-b border-white/10 px-5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-white/30 font-heading text-sm font-bold">
             S
           </div>
           <div className="min-w-0">
-            <p className="font-heading text-base font-bold leading-none text-slate-900">
+            <p className="font-heading text-base font-bold leading-none tracking-[0.18em]">
               SERAK
             </p>
-            <p className="mt-1 text-xs font-medium text-teal-800">
+            <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-teal-200">
               {ROLE_LABELS[employee.role]}
             </p>
           </div>
@@ -160,88 +190,88 @@ export function PortalShell({
 
         <nav
           aria-label="Navigasi utama"
-          className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+          className="flex-1 space-y-5 overflow-y-auto py-4"
         >
-          {sidebarItems.map((item) => {
-            const active = isActive(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={[
-                  "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-semibold transition-colors",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700",
-                  active
-                    ? "bg-teal-50 text-teal-800"
-                    : "text-slate-700 hover:bg-slate-100 hover:text-slate-900",
-                ].join(" ")}
-              >
-                <NavIcon icon={item.icon} active={active} size={20} />
-                <span className="truncate">{item.label}</span>
-              </Link>
-            );
-          })}
+          {groups.map((group) => (
+            <div key={group.label}>
+              <p className="label-micro px-5 pb-1.5 text-teal-300">
+                {group.label}
+              </p>
+              <div>
+                {group.items.map((item) => {
+                  const active = isActive(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={active ? "page" : undefined}
+                      className={[
+                        "relative flex min-h-11 items-center gap-3 px-5 text-sm font-semibold transition-colors",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white",
+                        active
+                          ? "bg-white/10 text-white before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-white"
+                          : "text-teal-100 hover:bg-white/5 hover:text-white",
+                      ].join(" ")}
+                    >
+                      <NavIcon icon={item.icon} active={active} size={20} />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        <div className="space-y-3 border-t border-slate-200 p-4">
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-900">
-                {employee.fullName}
-              </p>
-              <p className="font-mono text-xs text-slate-600">{employee.nik}</p>
-            </div>
-            <div
-              className="relative flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-lg text-slate-600"
-              title="Notifikasi in-app"
-            >
-              <Bell size={20} weight="regular" aria-hidden="true" />
-              <span className="sr-only" role="status" aria-atomic="true">
-                {unreadNotificationCount} notifikasi belum dibaca
-              </span>
-              {unreadNotificationCount > 0 ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-orange-600 ring-2 ring-white"
-                />
-              ) : null}
-            </div>
-          </div>
-          {logoutSlot}
+        <div className="border-t border-white/10 px-5 py-4">
+          <p className="truncate text-sm font-semibold text-white">
+            {employee.fullName}
+          </p>
+          <p className="mt-0.5 font-mono text-xs tabular-nums text-teal-200">
+            {employee.nik}
+          </p>
         </div>
       </aside>
 
       {/* Main Content Wrapper */}
       <div className="lg:pl-60">
+        {/* Desktop Topbar */}
+        <header className="sticky top-0 z-30 hidden h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white px-8 lg:flex">
+          <p className="font-heading text-lg font-bold tracking-tight text-slate-900">
+            {currentTitle}
+          </p>
+          <div className="flex items-center gap-3">
+            <div
+              className="relative flex min-h-11 min-w-11 items-center justify-center rounded-md text-slate-700"
+              title="Notifikasi in-app"
+            >
+              <Bell size={22} weight="regular" aria-hidden="true" />
+              {unreadDot}
+            </div>
+            <div className="w-32">{logoutSlot}</div>
+          </div>
+        </header>
+
         {/* Mobile Top Bar */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 lg:hidden">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-700 font-heading text-sm font-bold text-white">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-teal-700 font-heading text-sm font-bold text-white">
               S
             </div>
             <div className="min-w-0">
-              <p className="truncate font-heading text-sm font-bold leading-tight text-slate-900">
+              <p className="truncate font-heading text-sm font-bold leading-tight tracking-[0.14em] text-slate-900">
                 SERAK
               </p>
-              <p className="truncate font-mono text-[11px] leading-tight text-slate-600">
+              <p className="truncate font-mono text-[11px] leading-tight tabular-nums text-slate-600">
                 {employee.nik} · {ROLE_LABELS[employee.role]}
               </p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
-            <div className="relative flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-700">
+            <div className="relative flex min-h-11 min-w-11 items-center justify-center rounded-md text-slate-700">
               <Bell size={22} weight="regular" aria-hidden="true" />
-              <span className="sr-only" role="status" aria-atomic="true">
-                {unreadNotificationCount} notifikasi belum dibaca
-              </span>
-              {unreadNotificationCount > 0 ? (
-                <span
-                  aria-hidden="true"
-                  className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-orange-600 ring-2 ring-white"
-                />
-              ) : null}
+              {unreadDot}
             </div>
             {mobileLogoutSlot}
           </div>
@@ -255,7 +285,7 @@ export function PortalShell({
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Navigasi bawah"
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] shadow-lg lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden"
       >
         <ul className="grid auto-cols-fr grid-flow-col">
           {mobileItems.map((item) => {
@@ -266,19 +296,14 @@ export function PortalShell({
                   href={item.href}
                   aria-current={active ? "page" : undefined}
                   className={[
-                    "flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition-colors",
+                    "relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition-colors",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700",
-                    active ? "text-teal-800" : "text-slate-600 hover:text-slate-900",
+                    active
+                      ? "text-teal-700 before:absolute before:inset-x-3 before:top-0 before:h-[3px] before:bg-teal-700"
+                      : "text-slate-600 hover:text-slate-900",
                   ].join(" ")}
                 >
-                  <span
-                    className={[
-                      "flex h-7 w-12 items-center justify-center rounded-full",
-                      active ? "bg-teal-50" : "",
-                    ].join(" ")}
-                  >
-                    <NavIcon icon={item.icon} active={active} size={22} />
-                  </span>
+                  <NavIcon icon={item.icon} active={active} size={22} />
                   <span className="truncate">{item.mobileLabel}</span>
                 </Link>
               </li>

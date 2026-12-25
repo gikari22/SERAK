@@ -92,178 +92,160 @@ export default async function DashboardPage() {
       )
     : 0;
 
+  const actionClass =
+    "flex min-h-12 flex-1 items-center gap-2.5 px-4 text-sm font-semibold text-slate-900 transition-colors hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700 sm:min-w-48";
+  const iconClass = "shrink-0 text-teal-700";
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900">
+    <div className="space-y-5">
+      {/* Header: identitas operasional */}
+      <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
+        <div className="min-w-0">
+          <p className="label-micro text-slate-600">
+            {departmentRow
+              ? `${departmentRow.name} · ${departmentRow.code}`
+              : "Departemen belum ditetapkan"}
+          </p>
+          <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-slate-900">
             Halo, {actor.fullName}
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Ringkasan akun kerja dan akses cepat operasional harian.
+            <span className="font-mono font-semibold tabular-nums text-slate-900">
+              {actor.nik}
+            </span>
+            <span aria-hidden="true"> · </span>
+            {ROLE_LABELS[actor.role]}
           </p>
         </div>
         <StatusBadge domain="employment" status="active" />
-      </div>
+      </header>
 
-      {/* Ringkasan Profil & Saldo Cuti */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-        <Card>
-          <CardBody className="space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Identitas Karyawan
-            </p>
-            <p className="font-mono text-lg font-semibold text-slate-900">
-              {actor.nik}
-            </p>
-            <p className="text-sm text-slate-600">
-              {ROLE_LABELS[actor.role]} ·{" "}
-              {departmentRow
-                ? `${departmentRow.name} (${departmentRow.code})`
-                : "-"}
-            </p>
-          </CardBody>
-        </Card>
+      {/* Action bar */}
+      <nav
+        aria-label="Aksi cepat"
+        className="flex flex-col divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white sm:flex-row sm:flex-wrap sm:divide-x sm:divide-y-0"
+      >
+        <Link href="/assets" className={actionClass}>
+          <Package size={20} weight="regular" className={iconClass} aria-hidden="true" />
+          <span>Pinjam Aset (Segera Fase 1C)</span>
+        </Link>
+        <Link href="/change-password" className={actionClass}>
+          <Key size={20} weight="regular" className={iconClass} aria-hidden="true" />
+          <span>Ganti Password</span>
+        </Link>
+        {actor.role === "hr_ga" || actor.role === "admin" ? (
+          <Link href="/hr/employees" className={actionClass}>
+            <UsersThree size={20} weight="regular" className={iconClass} aria-hidden="true" />
+            <span>Kelola Karyawan & CSV</span>
+          </Link>
+        ) : null}
+        {actor.role === "admin" ? (
+          <Link href="/admin/settings" className={actionClass}>
+            <GearSix size={20} weight="regular" className={iconClass} aria-hidden="true" />
+            <span>Pengaturan Sistem</span>
+          </Link>
+        ) : null}
+      </nav>
 
-        <Card>
-          <CardBody className="space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Atasan Langsung
-            </p>
-            <p className="text-base font-semibold text-slate-900">
-              {managerRow ? managerRow.fullName : "Belum ditetapkan"}
-            </p>
-            <p className="font-mono text-xs text-slate-600">
-              {managerRow ? managerRow.nik : "-"}
-            </p>
-          </CardBody>
-        </Card>
+      {/* Grid asimetris: ringkasan (lebar) + pengumuman (sempit) */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="space-y-5">
+          <Card className="border-l-[3px] border-l-teal-700">
+            <CardBody>
+              <p className="label-micro text-slate-600">
+                Sisa Cuti Tahunan ({currentYear})
+              </p>
+              <p className="mt-2 font-mono text-4xl font-bold tabular-nums text-teal-700">
+                {remainingLeave}
+                <span className="ml-2 text-base font-semibold text-slate-600">
+                  hari
+                </span>
+              </p>
+              <p className="mt-1 text-sm text-slate-600">
+                {leaveBalanceRow
+                  ? `Terpakai ${Number(leaveBalanceRow.usedDays)} dari ${Number(leaveBalanceRow.quotaDays)} hari`
+                  : "Saldo cuti belum dikonfigurasi HR"}
+              </p>
+            </CardBody>
+          </Card>
 
-        <Card>
-          <CardBody className="space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Sisa Cuti Tahunan ({currentYear})
-            </p>
-            <p className="font-mono text-2xl font-bold text-teal-800">
-              {remainingLeave} hari
-            </p>
-            <p className="text-xs text-slate-600">
-              {leaveBalanceRow
-                ? `Terpakai ${Number(leaveBalanceRow.usedDays)} dari ${Number(leaveBalanceRow.quotaDays)} hari`
-                : "Saldo cuti belum dikonfigurasi HR"}
-            </p>
-          </CardBody>
-        </Card>
-      </div>
+          <Card>
+            <CardHeader>
+              <h2 className="label-micro text-slate-700">Profil Kerja</h2>
+            </CardHeader>
+            <CardBody>
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                <div>
+                  <dt className="label-micro text-slate-600">NIK</dt>
+                  <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900">
+                    {actor.nik}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="label-micro text-slate-600">Departemen / Role</dt>
+                  <dd className="mt-1 text-base font-semibold text-slate-900">
+                    {departmentRow
+                      ? `${departmentRow.name} (${departmentRow.code})`
+                      : "-"}{" "}
+                    · {ROLE_LABELS[actor.role]}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="label-micro text-slate-600">Atasan Langsung</dt>
+                  <dd className="mt-1 text-base font-semibold text-slate-900">
+                    {managerRow ? managerRow.fullName : "Belum ditetapkan"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="label-micro text-slate-600">NIK Atasan</dt>
+                  <dd className="mt-1 font-mono text-base tabular-nums text-slate-900">
+                    {managerRow ? managerRow.nik : "-"}
+                  </dd>
+                </div>
+              </dl>
+            </CardBody>
+          </Card>
+        </div>
 
-      {/* Akses Cepat */}
-      <Card>
-        <CardHeader>
-          <h2 className="font-heading text-lg font-semibold text-slate-900">
-            Akses Cepat
-          </h2>
-        </CardHeader>
-        <CardBody>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Link
-              href="/assets"
-              className="flex min-h-14 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900 transition-colors hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-            >
-              <Package
-                size={22}
+        {/* Pengumuman Internal */}
+        <Card className="self-start">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <Megaphone
+                size={18}
                 weight="regular"
-                className="shrink-0 text-teal-700"
+                className="text-orange-600"
                 aria-hidden="true"
               />
-              <span>Pinjam Aset (Segera Fase 1C)</span>
-            </Link>
-
-            <Link
-              href="/change-password"
-              className="flex min-h-14 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900 transition-colors hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-            >
-              <Key
-                size={22}
-                weight="regular"
-                className="shrink-0 text-teal-700"
-                aria-hidden="true"
+              <h2 className="label-micro text-slate-700">Pengumuman Internal</h2>
+            </div>
+          </CardHeader>
+          <CardBody>
+            {activeAnnouncements.length === 0 ? (
+              <EmptyState
+                title="Belum ada pengumuman aktif"
+                description="Pengumuman dari HR/Admin untuk divisi Anda akan tampil di sini."
               />
-              <span>Ganti Password</span>
-            </Link>
-
-            {actor.role === "hr_ga" || actor.role === "admin" ? (
-              <Link
-                href="/hr/employees"
-                className="flex min-h-14 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900 transition-colors hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-              >
-                <UsersThree
-                  size={22}
-                  weight="regular"
-                  className="shrink-0 text-teal-700"
-                  aria-hidden="true"
-                />
-                <span>Kelola Karyawan & CSV</span>
-              </Link>
-            ) : null}
-
-            {actor.role === "admin" ? (
-              <Link
-                href="/admin/settings"
-                className="flex min-h-14 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900 transition-colors hover:border-teal-600 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-              >
-                <GearSix
-                  size={22}
-                  weight="regular"
-                  className="shrink-0 text-teal-700"
-                  aria-hidden="true"
-                />
-                <span>Pengaturan Sistem</span>
-              </Link>
-            ) : null}
-          </div>
-        </CardBody>
-      </Card>
-
-      {/* Pengumuman Internal */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <Megaphone
-              size={20}
-              weight="regular"
-              className="text-orange-600"
-              aria-hidden="true"
-            />
-            <h2 className="font-heading text-lg font-semibold text-slate-900">
-              Pengumuman Internal
-            </h2>
-          </div>
-        </CardHeader>
-        <CardBody>
-          {activeAnnouncements.length === 0 ? (
-            <EmptyState
-              title="Belum ada pengumuman aktif"
-              description="Pengumuman dari HR/Admin untuk divisi Anda akan tampil di sini."
-            />
-          ) : (
-            <ul className="space-y-3">
-              {activeAnnouncements.map((item) => (
-                <li
-                  key={item.id}
-                  className="rounded-lg border border-slate-200 bg-slate-50 p-4"
-                >
-                  <h3 className="font-semibold text-slate-900">{item.title}</h3>
-                  <p className="mt-1 text-sm text-slate-700">{item.content}</p>
-                  <p className="mt-2 font-mono text-xs text-slate-500">
-                    Berlaku: {formatDateWib(item.startDate)} –{" "}
-                    {formatDateWib(item.endDate)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardBody>
-      </Card>
+            ) : (
+              <ul className="space-y-3">
+                {activeAnnouncements.map((item) => (
+                  <li
+                    key={item.id}
+                    className="rounded-md border border-l-[3px] border-slate-200 border-l-orange-600 bg-slate-50 p-3.5"
+                  >
+                    <h3 className="font-semibold text-slate-900">{item.title}</h3>
+                    <p className="mt-1 text-sm text-slate-700">{item.content}</p>
+                    <p className="mt-2 font-mono text-xs tabular-nums text-slate-600">
+                      {formatDateWib(item.startDate)} –{" "}
+                      {formatDateWib(item.endDate)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardBody>
+        </Card>
+      </div>
     </div>
   );
 }

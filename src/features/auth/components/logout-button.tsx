@@ -16,7 +16,7 @@ function LogoutSubmit({ compact = false }: LogoutButtonProps) {
       disabled={pending}
       aria-label="Keluar dari SERAK"
       className={[
-        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:opacity-60",
+        "inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-md border border-slate-300 bg-white text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:opacity-60",
         compact ? "min-w-11 px-2.5" : "w-full px-3",
       ].join(" ")}
     >

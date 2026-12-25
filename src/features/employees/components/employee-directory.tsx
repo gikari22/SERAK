@@ -21,6 +21,13 @@ import type {
   EmployeeListItem,
 } from "@/features/employees/types";
 
+const STATUS_ACCENT: Record<string, string> = {
+  active: "border-l-emerald-700",
+  frozen: "border-l-blue-700",
+  resigned: "border-l-slate-400",
+  terminated: "border-l-red-700",
+};
+
 export function EmployeeDirectory({
   actorRole,
   employees,
@@ -207,9 +214,11 @@ export function EmployeeDirectory({
           },
         ]}
         renderMobileCard={(item) => (
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <div
+            className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${STATUS_ACCENT[item.status] ?? "border-l-slate-400"}`}
+          >
             <div className="flex items-start justify-between gap-2">
-              <span className="font-mono text-xs font-semibold text-slate-600">
+              <span className="font-mono text-xs font-semibold tabular-nums text-slate-600">
                 {item.nik}
               </span>
               <StatusBadge domain="employment" status={item.status} />

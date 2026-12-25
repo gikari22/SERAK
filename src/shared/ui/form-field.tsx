@@ -11,7 +11,7 @@ import {
 import { WarningCircle } from "@phosphor-icons/react/ssr";
 
 const CONTROL_BASE_CLASS =
-  "w-full rounded-lg border bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:border-teal-700 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed";
+  "w-full rounded-md border bg-white px-3.5 text-base text-slate-900 placeholder:text-slate-400 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 focus-visible:border-teal-700 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed";
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   hasError?: boolean;
@@ -181,7 +181,7 @@ export function ErrorSummary({
       role="alert"
       tabIndex={-1}
       aria-labelledby="error-summary-heading"
-      className="rounded-xl border border-red-300 bg-red-50 p-4 text-red-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
+      className="rounded-lg border border-l-[3px] border-red-300 border-l-red-600 bg-red-50 p-4 text-red-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
     >
       <div className="flex items-center gap-2">
         <WarningCircle

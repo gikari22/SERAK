@@ -54,7 +54,7 @@ export default async function EmployeesPage({
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="border-b border-slate-200 pb-4">
         <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900">
           Karyawan & Siklus Kerja
         </h1>

@@ -19,13 +19,13 @@ export default async function ChangePasswordPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div>
-        <h2 className="font-heading text-lg font-semibold text-slate-900">
+        <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900">
           {actor.mustChangePassword
             ? "Wajib Ganti Password Awal"
             : "Ganti Password"}
-        </h2>
+        </h1>
         <p className="mt-1 text-sm text-slate-600">
           {actor.mustChangePassword
             ? `Halo ${actor.fullName} (${actor.nik}), buat password pribadi baru sebelum menggunakan portal.`
@@ -33,7 +33,7 @@ export default async function ChangePasswordPage() {
         </p>
       </div>
       <ChangePasswordForm />
-      <div className="border-t border-slate-100 pt-3">
+      <div className="border-t border-slate-200 pt-4">
         <LogoutButton />
       </div>
     </div>
