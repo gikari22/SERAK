@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowCircleUpRight,
   Check,
@@ -10,6 +11,7 @@ import {
   MagnifyingGlass,
   Paperclip,
   UserSwitch,
+  WarningCircle,
   X,
 } from "@phosphor-icons/react/ssr";
 import { formatDateTimeWib, formatDateWib } from "@/shared/lib/format";
@@ -22,18 +24,19 @@ import {
   Select,
   StatusBadge,
 } from "@/shared/ui";
+import {
+  approveHrRequestAction,
+  createApproverDelegationAction,
+  rejectHrRequestAction,
+  revokeApproverDelegationAction,
+} from "@/features/approvals/actions";
 import { DelegationModal } from "@/features/approvals/components/delegation-modal";
 import { RejectRequestModal } from "@/features/approvals/components/reject-request-modal";
-import {
-  MOCK_APPROVAL_DEPARTMENTS,
-  MOCK_APPROVAL_QUEUE,
-  MOCK_DELEGATE_CANDIDATES,
-  MOCK_DELEGATIONS,
-} from "@/features/approvals/mock-data";
 import type {
   ApprovalQueueItem,
   ApprovalQueueTab,
   ApproverDelegationRecord,
+  DelegateCandidate,
 } from "@/features/approvals/types";
 import { REQUEST_TYPE_LABELS } from "@/features/requests/mock-data";
 import type { RequestType } from "@/features/requests/types";
@@ -56,16 +59,22 @@ function getApprovalCardAccent(item: ApprovalQueueItem): string {
 
 export function ApprovalsWorkspace({
   actor,
+  initialItems,
+  initialDelegations,
+  delegateCandidates,
+  departments,
 }: {
   actor: ActiveEmployeeSession;
+  initialItems: ApprovalQueueItem[];
+  initialDelegations: ApproverDelegationRecord[];
+  delegateCandidates: DelegateCandidate[];
+  departments: Array<{ code: string; name: string }>;
 }) {
+  const router = useRouter();
   const [tab, setTab] = useState<ApprovalQueueTab>("need_action");
-  const [items, setItems] = useState<ApprovalQueueItem[]>(() =>
-    MOCK_APPROVAL_QUEUE.map((item) => ({ ...item })),
-  );
-  const [delegations, setDelegations] = useState<ApproverDelegationRecord[]>(
-    () => MOCK_DELEGATIONS.map((item) => ({ ...item })),
-  );
+  const [items, setItems] = useState<ApprovalQueueItem[]>(initialItems);
+  const [delegations, setDelegations] =
+    useState<ApproverDelegationRecord[]>(initialDelegations);
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<RequestType | "all">("all");
@@ -76,6 +85,26 @@ export function ApprovalsWorkspace({
   );
   const [isDelegationOpen, setIsDelegationOpen] = useState(false);
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
+
+  useEffect(() => {
+    setDelegations(initialDelegations);
+  }, [initialDelegations]);
+
+  function canActorDecide(item: ApprovalQueueItem): boolean {
+    const isHrOrAdmin = actor.role === "hr_ga" || actor.role === "admin";
+    if (item.status === "waiting_lead") {
+      return actor.role === "lead" || isHrOrAdmin;
+    }
+    if (item.status === "pending_hr") {
+      return isHrOrAdmin;
+    }
+    return false;
+  }
 
   const tabCounts = useMemo(
     () => ({
@@ -124,99 +153,78 @@ export function ApprovalsWorkspace({
     });
   }, [items, tab, search, typeFilter, deptFilter]);
 
-  const activeDelegation = delegations.find((d) => d.isActive) ?? null;
+  const activeDelegation =
+    delegations.find((d) => d.isActive && d.leadId === actor.id) ??
+    delegations.find((d) => d.isActive) ??
+    null;
 
-  function handleApprove(item: ApprovalQueueItem) {
-    // TODO: connect to Server Action
-    const nextStatus =
-      item.status === "waiting_lead" ? "pending_hr" : "approved";
-    const nowIso = "2026-12-25T10:00:00.000Z";
+  async function handleApprove(item: ApprovalQueueItem) {
+    setErrorBanner(null);
+    setFeedbackBanner(null);
 
-    setItems((prev) =>
-      prev.map((row) =>
-        row.id === item.id
-          ? {
-              ...row,
-              status: nextStatus,
-              stepLevel: nextStatus === "pending_hr" ? 2 : row.stepLevel,
-              isNearDeadline: false,
-              lastDecisionBy: actor.fullName,
-              lastDecisionAt: nowIso,
-              lastDecisionNote:
-                nextStatus === "pending_hr"
-                  ? "Disetujui tahap 1 oleh Atasan, diteruskan ke HR."
-                  : "Disetujui final oleh HR.",
-            }
-          : row,
-      ),
-    );
+    const result = await approveHrRequestAction({ requestId: item.id });
+    if (!result.ok) {
+      setErrorBanner(result.error);
+      return;
+    }
 
     setFeedbackBanner(
-      nextStatus === "pending_hr"
-        ? `${item.requestNo} disetujui tahap 1 dan diteruskan ke antrean HR.`
-        : `${item.requestNo} disetujui final.`,
+      result.data.status === "pending_hr"
+        ? `${result.data.requestNo} disetujui tahap 1 dan diteruskan ke antrean HR.`
+        : `${result.data.requestNo} disetujui final.`,
     );
+    router.refresh();
   }
 
-  function handleConfirmReject(requestId: string, reason: string) {
-    const target = items.find((i) => i.id === requestId);
-    // TODO: connect to Server Action
-    setItems((prev) =>
-      prev.map((row) =>
-        row.id === requestId
-          ? {
-              ...row,
-              status: "rejected",
-              isNearDeadline: false,
-              rejectReason: reason,
-              lastDecisionBy: actor.fullName,
-              lastDecisionAt: "2026-12-25T10:00:00.000Z",
-              lastDecisionNote: reason,
-            }
-          : row,
-      ),
-    );
+  async function handleConfirmReject(requestId: string, reason: string) {
+    setErrorBanner(null);
+    setFeedbackBanner(null);
+
+    const result = await rejectHrRequestAction({ requestId, reason });
+    if (!result.ok) {
+      setErrorBanner(result.error);
+      return;
+    }
+
+    setRejectTarget(null);
     setFeedbackBanner(
-      `${target?.requestNo ?? "Pengajuan"} ditolak dengan alasan tercatat.`,
+      `${result.data.requestNo} ditolak dengan alasan tercatat.`,
     );
+    router.refresh();
   }
 
-  function handleCreateDelegation(payload: {
+  async function handleCreateDelegation(payload: {
     delegateId: string;
     startDate: string;
     endDate: string;
   }) {
-    const cand = MOCK_DELEGATE_CANDIDATES.find(
-      (c) => c.id === payload.delegateId,
-    );
-    if (!cand) return;
-    // TODO: connect to Server Action
-    const created: ApproverDelegationRecord = {
-      id: `del-mock-${Date.now()}`,
-      leadId: actor.id,
-      leadNik: actor.nik,
-      leadName: actor.fullName,
-      delegateId: cand.id,
-      delegateNik: cand.nik,
-      delegateName: cand.fullName,
-      departmentName: `${cand.departmentName} (${cand.departmentCode})`,
-      startDate: payload.startDate,
-      endDate: payload.endDate,
-      isActive: true,
-      createdAt: "2026-12-25T10:00:00.000Z",
-    };
-    setDelegations((prev) => [created, ...prev]);
+    setErrorBanner(null);
+    setFeedbackBanner(null);
+
+    const result = await createApproverDelegationAction(payload);
+    if (!result.ok) {
+      setErrorBanner(result.error);
+      return;
+    }
+
     setFeedbackBanner(
-      `Delegasi approver kepada ${cand.fullName} (${cand.nik}) aktif sampai ${formatDateWib(payload.endDate)}.`,
+      `Delegasi approver kepada ${result.data.delegateName} (${result.data.delegateNik}) aktif sampai ${formatDateWib(payload.endDate)}.`,
     );
+    router.refresh();
   }
 
-  function handleRevokeDelegation(delegationId: string) {
-    // TODO: connect to Server Action
-    setDelegations((prev) =>
-      prev.map((d) => (d.id === delegationId ? { ...d, isActive: false } : d)),
-    );
+  async function handleRevokeDelegation(delegationId: string) {
+    setErrorBanner(null);
+    setFeedbackBanner(null);
+
+    const result = await revokeApproverDelegationAction({ delegationId });
+    if (!result.ok) {
+      setErrorBanner(result.error);
+      return;
+    }
+
     setFeedbackBanner("Delegasi approver sementara telah diakhiri.");
+    router.refresh();
   }
 
   return (
@@ -225,7 +233,7 @@ export function ApprovalsWorkspace({
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
           <p className="label-micro text-slate-600">
-            Alur Persetujuan 2 Lapis
+            Alur Persetujuan 2 Lapis · {actor.fullName}
           </p>
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-slate-900">
             Inbox Approval
@@ -275,6 +283,31 @@ export function ApprovalsWorkspace({
             onClick={() => setIsDelegationOpen(true)}
           >
             Kelola
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Error Banner */}
+      {errorBanner ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-[3px] border-red-300 border-l-red-700 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          <div className="flex items-center gap-2">
+            <WarningCircle
+              size={18}
+              weight="regular"
+              aria-hidden="true"
+              className="shrink-0 text-red-700"
+            />
+            <span>{errorBanner}</span>
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setErrorBanner(null)}
+          >
+            Tutup
           </Button>
         </div>
       ) : null}
@@ -388,7 +421,7 @@ export function ApprovalsWorkspace({
             id="approvals-search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari REQ/2026, nama, NIK..."
+            placeholder="Cari CUTI / IZIN / SPL / ABS, nama, NIK..."
             className="pl-10"
           />
         </div>
@@ -414,7 +447,7 @@ export function ApprovalsWorkspace({
           onChange={(e) => setDeptFilter(e.target.value)}
         >
           <option value="all">Semua Departemen</option>
-          {MOCK_APPROVAL_DEPARTMENTS.map((dept) => (
+          {departments.map((dept) => (
             <option key={dept.code} value={dept.code}>
               {dept.name} ({dept.code})
             </option>
@@ -512,12 +545,13 @@ export function ApprovalsWorkspace({
             header: "Tindakan",
             align: "right",
             render: (item) => {
-              const actionable =
-                item.status === "waiting_lead" || item.status === "pending_hr";
+              const actionable = canActorDecide(item);
               if (!actionable) {
                 return (
                   <span className="font-mono text-[11px] tabular-nums text-slate-500">
-                    {formatDateTimeWib(item.lastDecisionAt)}
+                    {item.lastDecisionAt
+                      ? formatDateTimeWib(item.lastDecisionAt)
+                      : "Menunggu HR"}
                   </span>
                 );
               }
@@ -541,8 +575,7 @@ export function ApprovalsWorkspace({
           },
         ]}
         renderMobileCard={(item) => {
-          const actionable =
-            item.status === "waiting_lead" || item.status === "pending_hr";
+          const actionable = canActorDecide(item);
           return (
             <div
               className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${getApprovalCardAccent(item)}`}
@@ -554,7 +587,7 @@ export function ApprovalsWorkspace({
                 <StatusBadge domain="approval" status={item.status} />
               </div>
 
-              {(item.escalatedFromLead || item.isNearDeadline) ? (
+              {item.escalatedFromLead || item.isNearDeadline ? (
                 <div className="mt-2">
                   {item.escalatedFromLead ? (
                     <StatusBadge domain="escalation" status="escalated" />
@@ -627,7 +660,7 @@ export function ApprovalsWorkspace({
         open={isDelegationOpen}
         onClose={() => setIsDelegationOpen(false)}
         delegations={delegations}
-        candidates={MOCK_DELEGATE_CANDIDATES}
+        candidates={delegateCandidates}
         onCreateDelegation={handleCreateDelegation}
         onRevokeDelegation={handleRevokeDelegation}
       />

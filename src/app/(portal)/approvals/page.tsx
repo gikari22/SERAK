@@ -1,6 +1,12 @@
 import { redirect } from "next/navigation";
 import { ForbiddenError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import {
+  listApprovalDepartments,
+  listApprovalQueue,
+  listApproverDelegations,
+  listDelegateCandidates,
+} from "@/features/approvals/queries";
 import { ApprovalsWorkspace } from "@/features/approvals/components/approvals-workspace";
 
 export const dynamic = "force-dynamic";
@@ -23,5 +29,21 @@ export default async function ApprovalsPage() {
     redirect("/dashboard");
   }
 
-  return <ApprovalsWorkspace actor={actor} />;
+  const [initialItems, initialDelegations, delegateCandidates, departments] =
+    await Promise.all([
+      listApprovalQueue(actor),
+      listApproverDelegations(actor),
+      listDelegateCandidates(actor.id),
+      listApprovalDepartments(),
+    ]);
+
+  return (
+    <ApprovalsWorkspace
+      actor={actor}
+      initialItems={initialItems}
+      initialDelegations={initialDelegations}
+      delegateCandidates={delegateCandidates}
+      departments={departments}
+    />
+  );
 }
