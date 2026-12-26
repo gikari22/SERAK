@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Paperclip, Trash, UploadSimple } from "@phosphor-icons/react/ssr";
-import { DEFAULT_TICKET_SLA_HOURS } from "@/shared/constants/defaults";
+import type { TicketSlaHoursSetting } from "@/shared/constants/defaults";
 import {
   Button,
   ErrorSummary,
@@ -17,16 +17,20 @@ import { formatFileSize } from "@/features/requests/mock-data";
 import {
   MAX_TICKET_ATTACHMENT_BYTES,
   MOCK_TICKET_CATEGORIES,
-  MOCK_TICKET_DEPARTMENTS,
   TICKET_PRIORITY_LABELS,
 } from "@/features/tickets/mock-data";
-import type { TicketPriority } from "@/features/tickets/types";
+import type {
+  TicketDepartmentOption,
+  TicketPriority,
+} from "@/features/tickets/types";
 
 const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".pdf"];
 
 export interface CreateTicketModalProps {
   open: boolean;
   onClose: () => void;
+  departments: TicketDepartmentOption[];
+  slaHours: TicketSlaHoursSetting;
   onCreateTicket: (payload: {
     targetDepartmentId: string;
     category: string;
@@ -36,18 +40,20 @@ export interface CreateTicketModalProps {
     erpRefNumber: string | null;
     attachmentFileName: string | null;
     attachmentSizeBytes: number | null;
-  }) => void;
+  }) => void | Promise<void>;
 }
 
 export function CreateTicketModal({
   open,
   onClose,
+  departments,
+  slaHours,
   onCreateTicket,
 }: CreateTicketModalProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [targetDepartmentId, setTargetDepartmentId] = useState(
-    MOCK_TICKET_DEPARTMENTS[0]?.id ?? "",
+    departments[0]?.id ?? "",
   );
   const [category, setCategory] = useState(MOCK_TICKET_CATEGORIES[0] ?? "");
   const [priority, setPriority] = useState<TicketPriority>("medium");
@@ -59,6 +65,12 @@ export function CreateTicketModal({
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [summaryErrors, setSummaryErrors] = useState<ErrorSummaryItem[]>([]);
+
+  useEffect(() => {
+    if (!targetDepartmentId && departments[0]?.id) {
+      setTargetDepartmentId(departments[0].id);
+    }
+  }, [departments, targetDepartmentId]);
 
   function handleFileChange(file: File | undefined) {
     if (!file) return;
@@ -94,6 +106,11 @@ export function CreateTicketModal({
     const nextFieldErrors: Record<string, string> = {};
     const nextSummary: ErrorSummaryItem[] = [];
 
+    if (!targetDepartmentId) {
+      const msg = "Pilih divisi tujuan terlebih dahulu.";
+      nextFieldErrors.targetDepartmentId = msg;
+      nextSummary.push({ fieldId: "tkt-dept", message: msg });
+    }
     if (title.trim().length < 5) {
       const msg = "Judul tiket wajib diisi minimal 5 karakter.";
       nextFieldErrors.title = msg;
@@ -115,14 +132,15 @@ export function CreateTicketModal({
       return;
     }
 
-    // TODO: connect to Server Action
     onCreateTicket({
       targetDepartmentId,
       category,
       priority,
       title: title.trim(),
       description: description.trim(),
-      erpRefNumber: erpRefNumber.trim() ? erpRefNumber.trim().toUpperCase() : null,
+      erpRefNumber: erpRefNumber.trim()
+        ? erpRefNumber.trim().toUpperCase()
+        : null,
       attachmentFileName: photo?.name ?? null,
       attachmentSizeBytes: photo?.size ?? null,
     });
@@ -148,13 +166,18 @@ export function CreateTicketModal({
         <ErrorSummary errors={summaryErrors} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField id="tkt-dept" label="Divisi Tujuan" required>
+          <FormField
+            id="tkt-dept"
+            label="Divisi Tujuan"
+            required
+            error={fieldErrors.targetDepartmentId}
+          >
             <Select
               id="tkt-dept"
               value={targetDepartmentId}
               onChange={(e) => setTargetDepartmentId(e.target.value)}
             >
-              {MOCK_TICKET_DEPARTMENTS.map((dept) => (
+              {departments.map((dept) => (
                 <option key={dept.id} value={dept.id}>
                   {dept.name} ({dept.code})
                 </option>
@@ -191,8 +214,7 @@ export function CreateTicketModal({
               {(Object.keys(TICKET_PRIORITY_LABELS) as TicketPriority[]).map(
                 (p) => (
                   <option key={p} value={p}>
-                    {TICKET_PRIORITY_LABELS[p]} (SLA{" "}
-                    {DEFAULT_TICKET_SLA_HOURS[p]} jam)
+                    {TICKET_PRIORITY_LABELS[p]} (SLA {slaHours[p]} jam)
                   </option>
                 ),
               )}
@@ -250,7 +272,7 @@ export function CreateTicketModal({
 
         <FormField
           id="tkt-photo"
-          label="Upload Foto Bukti (opsional)"
+          label="Upload Foto Bukti (opsional — aktif di v1.1)"
           hint="Format JPG, PNG, WEBP, atau PDF — maksimal 5 MB."
           error={fieldErrors.photo}
         >

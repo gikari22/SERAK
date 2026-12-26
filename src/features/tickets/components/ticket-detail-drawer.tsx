@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  ArrowRight,
   ChatCircleText,
+  Check,
+  Copy,
   Paperclip,
   PaperPlaneRight,
   Trash,
@@ -24,35 +27,41 @@ import { formatFileSize } from "@/features/requests/mock-data";
 import {
   computeTicketSlaStatus,
   MAX_TICKET_ATTACHMENT_BYTES,
-  MOCK_TICKET_ASSIGNEES,
   TICKET_STATUS_LABELS,
 } from "@/features/tickets/mock-data";
-import type { TicketItem, TicketStatus } from "@/features/tickets/types";
+import type {
+  TicketAssigneeOption,
+  TicketItem,
+  TicketStatus,
+} from "@/features/tickets/types";
 
 const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".webp", ".pdf"];
+const BARCODE_WEIGHTS = [2, 1, 3, 1, 2, 1, 1, 3, 2, 1, 2, 3, 1, 2, 1, 2, 1, 3];
 
 export interface TicketDetailDrawerProps {
   open: boolean;
   onClose: () => void;
   ticket: TicketItem | null;
+  assignees: TicketAssigneeOption[];
   onUpdateTicketMeta: (payload: {
     ticketId: string;
     status: TicketStatus;
     assigneeId: string | null;
     erpRefNumber: string | null;
-  }) => void;
+  }) => void | Promise<void>;
   onAddComment: (payload: {
     ticketId: string;
     body: string;
     attachmentFileName: string | null;
     attachmentSizeBytes: number | null;
-  }) => void;
+  }) => void | Promise<void>;
 }
 
 export function TicketDetailDrawer({
   open,
   onClose,
   ticket,
+  assignees,
   onUpdateTicketMeta,
   onAddComment,
 }: TicketDetailDrawerProps) {
@@ -61,6 +70,7 @@ export function TicketDetailDrawer({
   const [status, setStatus] = useState<TicketStatus>("open");
   const [assigneeId, setAssigneeId] = useState("");
   const [erpRef, setErpRef] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const [commentBody, setCommentBody] = useState("");
   const [commentFile, setCommentFile] = useState<{
@@ -75,6 +85,7 @@ export function TicketDetailDrawer({
     setStatus(ticket.status);
     setAssigneeId(ticket.assigneeId ?? "");
     setErpRef(ticket.erpRefNumber ?? "");
+    setCopied(false);
     setCommentBody("");
     setCommentFile(null);
     setCommentError("");
@@ -93,10 +104,16 @@ export function TicketDetailDrawer({
     status: ticket.status,
   });
 
+  function handleCopyTicketNo() {
+    if (!ticket) return;
+    navigator.clipboard?.writeText(ticket.ticketNo).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  }
+
   function handleSaveMeta(event: FormEvent) {
     event.preventDefault();
     if (!ticket) return;
-    // TODO: connect to Server Action
     onUpdateTicketMeta({
       ticketId: ticket.id,
       status,
@@ -137,7 +154,6 @@ export function TicketDetailDrawer({
       return;
     }
 
-    // TODO: connect to Server Action
     onAddComment({
       ticketId: ticket.id,
       body: commentBody.trim(),
@@ -169,56 +185,152 @@ export function TicketDetailDrawer({
       maxWidthClass="max-w-2xl"
     >
       <div className="space-y-6">
-        {/* Ringkasan Masalah */}
-        <section className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
-          <p className="leading-relaxed text-slate-800">{ticket.description}</p>
-          <dl className="grid grid-cols-1 gap-3 border-t border-slate-200 pt-3 text-xs sm:grid-cols-2">
-            <div>
-              <dt className="text-slate-500">Pelapor</dt>
-              <dd className="mt-0.5 font-semibold text-slate-900">
-                {ticket.reporterName} (
-                <span className="font-mono tabular-nums">
-                  {ticket.reporterNik}
-                </span>
-                )
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Target SLA</dt>
-              <dd className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
-                {formatDateTimeWib(ticket.slaDueAt)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Status Operasional</dt>
-              <dd className="mt-0.5 font-semibold text-slate-900">
-                {TICKET_STATUS_LABELS[ticket.status]}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-slate-500">Referensi ERP</dt>
-              <dd className="mt-0.5 font-mono font-semibold tabular-nums text-teal-700">
-                {ticket.erpRefNumber ?? "-"}
-              </dd>
-            </div>
-          </dl>
+        {/* Boarding-Pass / Work-Order Ticket Stub */}
+        <section className="overflow-hidden rounded-lg border border-slate-300 bg-white shadow-xs">
+          {/* Header gelap Dr. Doom Green */}
+          <div className="bg-[#0E3B2C] px-4 py-3.5 text-white">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="font-mono text-[10px] tracking-[0.16em] text-emerald-200/80 uppercase">
+                  SERAK WORK-ORDER PASS
+                </p>
+                <div className="mt-1 flex items-center gap-2.5 font-mono text-xl font-bold tracking-tight tabular-nums">
+                  <span>{ticket.sourceDepartmentCode}</span>
+                  <ArrowRight
+                    size={18}
+                    weight="bold"
+                    aria-hidden="true"
+                    className="text-amber-400"
+                  />
+                  <span>{ticket.targetDepartmentCode}</span>
+                </div>
+              </div>
 
-          {ticket.attachmentFileName ? (
-            <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs">
-              <Paperclip
-                size={16}
-                weight="regular"
-                aria-hidden="true"
-                className="shrink-0 text-teal-700"
-              />
-              <span className="truncate font-mono font-semibold text-slate-900">
-                {ticket.attachmentFileName}
-              </span>
-              <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-slate-500">
-                {formatFileSize(ticket.attachmentSizeBytes)}
-              </span>
+              <div className="text-right">
+                <button
+                  type="button"
+                  onClick={handleCopyTicketNo}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-sm border border-emerald-400/35 bg-white/10 px-2.5 py-1 font-mono text-xs font-semibold tabular-nums text-white transition-colors hover:bg-white/20"
+                  title="Salin nomor tiket"
+                >
+                  <span>{ticket.ticketNo}</span>
+                  {copied ? (
+                    <Check size={13} weight="bold" aria-hidden="true" />
+                  ) : (
+                    <Copy size={13} weight="regular" aria-hidden="true" />
+                  )}
+                </button>
+                <p className="mt-1 text-[11px] text-emerald-100/80">
+                  {ticket.category}
+                </p>
+              </div>
             </div>
-          ) : null}
+          </div>
+
+          {/* Perforated tear line dengan notch kiri-kanan */}
+          <div className="relative flex items-center bg-slate-50">
+            <span
+              aria-hidden="true"
+              className="-ml-2.5 h-5 w-5 rounded-full border border-slate-300 bg-white"
+            />
+            <div className="mx-1 flex-1 border-t-2 border-dashed border-slate-300" />
+            <span
+              aria-hidden="true"
+              className="-mr-2.5 h-5 w-5 rounded-full border border-slate-300 bg-white"
+            />
+          </div>
+
+          {/* Body stub */}
+          <div className="space-y-4 bg-slate-50/70 p-4 text-sm">
+            <p className="leading-relaxed text-slate-800">
+              {ticket.description}
+            </p>
+
+            <dl className="grid grid-cols-2 gap-3 border-t border-slate-200 pt-3 text-xs sm:grid-cols-4">
+              <div>
+                <dt className="font-mono text-[10px] tracking-wider text-slate-500 uppercase">
+                  Pelapor
+                </dt>
+                <dd className="mt-0.5 font-semibold text-slate-900">
+                  {ticket.reporterName}
+                </dd>
+                <dd className="font-mono text-[11px] tabular-nums text-slate-500">
+                  {ticket.reporterNik}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="font-mono text-[10px] tracking-wider text-slate-500 uppercase">
+                  PIC Ditugaskan
+                </dt>
+                <dd className="mt-0.5 font-semibold text-slate-900">
+                  {ticket.assigneeName ?? "Belum ada"}
+                </dd>
+                {ticket.assigneeNik ? (
+                  <dd className="font-mono text-[11px] tabular-nums text-slate-500">
+                    {ticket.assigneeNik}
+                  </dd>
+                ) : null}
+              </div>
+
+              <div>
+                <dt className="font-mono text-[10px] tracking-wider text-slate-500 uppercase">
+                  Batas SLA
+                </dt>
+                <dd className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
+                  {formatDateTimeWib(ticket.slaDueAt)}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="font-mono text-[10px] tracking-wider text-slate-500 uppercase">
+                  Status / ERP
+                </dt>
+                <dd className="mt-0.5 font-semibold text-slate-900">
+                  {TICKET_STATUS_LABELS[ticket.status]}
+                </dd>
+                <dd className="font-mono text-[11px] tabular-nums text-teal-700">
+                  {ticket.erpRefNumber ?? "Tanpa ERP Ref"}
+                </dd>
+              </div>
+            </dl>
+
+            {/* Footer stub + strip barcode */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-slate-300 pt-3">
+              <span className="font-mono text-[10px] tabular-nums text-slate-500">
+                DIBUAT: {formatDateTimeWib(ticket.createdAt)}
+              </span>
+              <div
+                aria-hidden="true"
+                className="flex h-6 items-end gap-[2px] opacity-75"
+              >
+                {BARCODE_WEIGHTS.map((w, idx) => (
+                  <span
+                    key={idx}
+                    className="h-full bg-slate-800"
+                    style={{ width: `${w}px` }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {ticket.attachmentFileName ? (
+              <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs">
+                <Paperclip
+                  size={16}
+                  weight="regular"
+                  aria-hidden="true"
+                  className="shrink-0 text-teal-700"
+                />
+                <span className="truncate font-mono font-semibold text-slate-900">
+                  {ticket.attachmentFileName}
+                </span>
+                <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums text-slate-500">
+                  {formatFileSize(ticket.attachmentSizeBytes)}
+                </span>
+              </div>
+            ) : null}
+          </div>
         </section>
 
         {/* Update Status & PIC */}
@@ -253,7 +365,7 @@ export function TicketDetailDrawer({
                 onChange={(e) => setAssigneeId(e.target.value)}
               >
                 <option value="">-- Belum ditugaskan --</option>
-                {MOCK_TICKET_ASSIGNEES.map((pic) => (
+                {assignees.map((pic) => (
                   <option key={pic.id} value={pic.id}>
                     {pic.fullName} ({pic.departmentCode})
                   </option>
