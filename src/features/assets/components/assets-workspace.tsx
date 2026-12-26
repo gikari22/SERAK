@@ -92,6 +92,7 @@ export function AssetsWorkspace({
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   // Modals
+  const [isBorrowModalOpen, setIsBorrowModalOpen] = useState(false);
   const [borrowTarget, setBorrowTarget] = useState<AssetCatalogItem | null>(
     null,
   );
@@ -107,6 +108,11 @@ export function AssetsWorkspace({
   const categoryMap = useMemo(
     () => new Map(categories.map((cat) => [cat.id, cat])),
     [categories],
+  );
+
+  const availableAssets = useMemo(
+    () => assets.filter((item) => item.status === "tersedia"),
+    [assets],
   );
 
   const isLoanOverdue = useCallback(
@@ -232,6 +238,8 @@ export function AssetsWorkspace({
       setErrorBanner(res.error);
       return;
     }
+    setIsBorrowModalOpen(false);
+    setBorrowTarget(null);
     setFeedbackBanner(res.message);
     setTab("loans");
     router.refresh();
@@ -306,17 +314,31 @@ export function AssetsWorkspace({
           </h1>
         </div>
 
-        {canManageAssets ? (
+        <div className="flex flex-wrap items-center gap-2">
           <Button
+            variant={canManageAssets ? "secondary" : undefined}
+            disabled={availableAssets.length === 0}
             onClick={() => {
-              setEditingAsset(null);
-              setIsAssetModalOpen(true);
+              setBorrowTarget(null);
+              setIsBorrowModalOpen(true);
             }}
           >
-            <Plus size={18} weight="regular" aria-hidden="true" />
-            <span>Tambah Aset</span>
+            <Package size={18} weight="regular" aria-hidden="true" />
+            <span>Ajukan Pinjam</span>
           </Button>
-        ) : null}
+
+          {canManageAssets ? (
+            <Button
+              onClick={() => {
+                setEditingAsset(null);
+                setIsAssetModalOpen(true);
+              }}
+            >
+              <Plus size={18} weight="regular" aria-hidden="true" />
+              <span>Tambah Aset</span>
+            </Button>
+          ) : null}
+        </div>
       </header>
 
       {/* Feedback Banner */}
@@ -614,7 +636,13 @@ export function AssetsWorkspace({
                 return (
                   <div className="flex flex-wrap justify-end gap-2">
                     {item.status === "tersedia" ? (
-                      <Button size="sm" onClick={() => setBorrowTarget(item)}>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setBorrowTarget(item);
+                          setIsBorrowModalOpen(true);
+                        }}
+                      >
                         Pinjam
                       </Button>
                     ) : null}
@@ -701,7 +729,10 @@ export function AssetsWorkspace({
                       size="sm"
                       fullWidth={!canManageAssets}
                       className="flex-1"
-                      onClick={() => setBorrowTarget(item)}
+                      onClick={() => {
+                        setBorrowTarget(item);
+                        setIsBorrowModalOpen(true);
+                      }}
                     >
                       Pinjam Aset
                     </Button>
@@ -951,10 +982,13 @@ export function AssetsWorkspace({
 
       {/* Modals */}
       <BorrowAssetModal
-        open={Boolean(borrowTarget)}
-        onClose={() => setBorrowTarget(null)}
+        open={isBorrowModalOpen}
+        onClose={() => {
+          setIsBorrowModalOpen(false);
+          setBorrowTarget(null);
+        }}
         asset={borrowTarget}
-        availableAssets={assets.filter((item) => item.status === "tersedia")}
+        availableAssets={availableAssets}
         categories={categories}
         globalPolicy={globalPolicy}
         todayIso={todayIso}
