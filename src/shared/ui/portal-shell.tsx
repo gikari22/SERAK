@@ -15,6 +15,7 @@ import {
 } from "@phosphor-icons/react/ssr";
 import type { UserRole } from "@/shared/constants/roles";
 import { ROLE_LABELS } from "@/shared/lib/format";
+import type { NotificationFeedItem } from "@/shared/lib/notifications";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
 import { NAV_INDICATOR_TRANSITION } from "@/shared/ui/motion-presets";
 import { PageTransition } from "@/shared/ui/motion-provider";
@@ -23,14 +24,19 @@ import {
   NotificationPanel,
   useNotificationsCenter,
 } from "@/features/notifications/components/notification-center";
-import type { NotificationFeedItem } from "@/shared/lib/notifications";
-
 
 interface NavItem {
   href: string;
   label: string;
   mobileLabel: string;
-  icon: "home" | "assets" | "requests" | "approvals" | "tickets" | "employees" | "settings";
+  icon:
+    | "home"
+    | "assets"
+    | "requests"
+    | "approvals"
+    | "tickets"
+    | "employees"
+    | "settings";
   roles: readonly UserRole[];
 }
 
@@ -40,13 +46,6 @@ const SIDEBAR_NAV_ITEMS: readonly NavItem[] = [
     label: "Beranda",
     mobileLabel: "Beranda",
     icon: "home",
-    roles: ["employee", "lead", "hr_ga", "admin"],
-  },
-  {
-    href: "/assets",
-    label: "Aset & Pinjaman",
-    mobileLabel: "Aset",
-    icon: "assets",
     roles: ["employee", "lead", "hr_ga", "admin"],
   },
   {
@@ -71,6 +70,13 @@ const SIDEBAR_NAV_ITEMS: readonly NavItem[] = [
     roles: ["employee", "lead", "hr_ga", "admin"],
   },
   {
+    href: "/assets",
+    label: "Aset & Pinjaman",
+    mobileLabel: "Aset",
+    icon: "assets",
+    roles: ["employee", "lead", "hr_ga", "admin"],
+  },
+  {
     href: "/hr/employees",
     label: "Karyawan & CSV",
     mobileLabel: "Karyawan",
@@ -87,10 +93,10 @@ const SIDEBAR_NAV_ITEMS: readonly NavItem[] = [
 ];
 
 const MOBILE_NAV_BY_ROLE: Record<UserRole, readonly string[]> = {
-  employee: ["/dashboard", "/assets", "/requests", "/tickets"],
-  lead: ["/dashboard", "/assets", "/requests", "/approvals", "/tickets"],
-  hr_ga: ["/dashboard", "/assets", "/approvals", "/hr/employees", "/tickets"],
-  admin: ["/dashboard", "/assets", "/hr/employees", "/admin/settings"],
+  employee: ["/dashboard", "/requests", "/tickets", "/assets"],
+  lead: ["/dashboard", "/requests", "/approvals", "/tickets", "/assets"],
+  hr_ga: ["/dashboard", "/approvals", "/hr/employees", "/tickets", "/assets"],
+  admin: ["/dashboard", "/hr/employees", "/admin/settings", "/assets"],
 };
 
 const HR_ADMIN_HREFS: readonly string[] = ["/hr/employees", "/admin/settings"];
@@ -105,7 +111,12 @@ function NavIcon({
   size?: number;
 }) {
   const weight = active ? "fill" : "regular";
-  const props = { size, weight, "aria-hidden": true, className: "shrink-0" } as const;
+  const props = {
+    size,
+    weight,
+    "aria-hidden": true,
+    className: "shrink-0",
+  } as const;
   switch (icon) {
     case "home":
       return <House {...props} />;
@@ -143,9 +154,9 @@ export function PortalShell({
 }: PortalShellProps) {
   const pathname = usePathname();
   const notif = useNotificationsCenter(
-  unreadNotificationCount,
-  initialNotifications,
-);
+    unreadNotificationCount,
+    initialNotifications,
+  );
 
   const sidebarItems = SIDEBAR_NAV_ITEMS.filter((item) =>
     item.roles.includes(employee.role),
