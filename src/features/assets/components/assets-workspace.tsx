@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ArrowCounterClockwise,
   CheckCircle,
@@ -11,6 +12,7 @@ import {
   Printer,
   WarningOctagon,
 } from "@phosphor-icons/react/ssr";
+import type { AssetLoanPolicySetting } from "@/shared/constants/defaults";
 import { formatDateWib, formatRupiah } from "@/shared/lib/format";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
 import {
@@ -23,20 +25,20 @@ import {
   Select,
   StatusBadge,
 } from "@/shared/ui";
+import {
+  borrowAssetAction,
+  createAssetAction,
+  returnAssetAction,
+  updateAssetAction,
+} from "@/features/assets/actions";
 import { AssetFormModal } from "@/features/assets/components/asset-form-modal";
 import { BorrowAssetModal } from "@/features/assets/components/borrow-asset-modal";
 import { LoanPrintPreviewModal } from "@/features/assets/components/loan-print-preview-modal";
 import { ReturnAssetModal } from "@/features/assets/components/return-asset-modal";
-import {
-  calculateLoanFinePreview,
-  MOCK_ASSET_CATEGORIES,
-  MOCK_ASSET_LOANS,
-  MOCK_ASSET_POLICY,
-  MOCK_ASSETS,
-  MOCK_REFERENCE_DATE,
-} from "@/features/assets/mock-data";
+import { calculateLoanFinePreview } from "@/features/assets/mock-data";
 import type {
   AssetCatalogItem,
+  AssetCategoryRecord,
   AssetLoanRecord,
   AssetStatus,
   CatalogStatusFilter,
@@ -60,17 +62,25 @@ const LOAN_CARD_ACCENT: Record<string, string> = {
   dibatalkan: "border-l-slate-400",
 };
 
-export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
+export function AssetsWorkspace({
+  actor,
+  categories,
+  assets,
+  loans,
+  globalPolicy,
+  todayIso,
+}: {
+  actor: ActiveEmployeeSession;
+  categories: AssetCategoryRecord[];
+  assets: AssetCatalogItem[];
+  loans: AssetLoanRecord[];
+  globalPolicy: AssetLoanPolicySetting;
+  todayIso: string;
+}) {
+  const router = useRouter();
   const canManageAssets = actor.role === "hr_ga" || actor.role === "admin";
 
   const [tab, setTab] = useState<AssetsTab>("catalog");
-  const [assets, setAssets] = useState<AssetCatalogItem[]>(() =>
-    MOCK_ASSETS.map((item) => ({ ...item })),
-  );
-  const [loans, setLoans] = useState<AssetLoanRecord[]>(() =>
-    MOCK_ASSET_LOANS.map((item) => ({ ...item })),
-  );
-
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [catalogStatusFilter, setCatalogStatusFilter] =
@@ -79,6 +89,7 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
     useState<LoanStatusFilter>("all");
 
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   // Modals
   const [borrowTarget, setBorrowTarget] = useState<AssetCatalogItem | null>(
@@ -94,8 +105,15 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
   );
 
   const categoryMap = useMemo(
-    () => new Map(MOCK_ASSET_CATEGORIES.map((cat) => [cat.id, cat])),
-    [],
+    () => new Map(categories.map((cat) => [cat.id, cat])),
+    [categories],
+  );
+
+  const isLoanOverdue = useCallback(
+    (loan: AssetLoanRecord) =>
+      loan.status === "terlambat" ||
+      (loan.status === "dipinjam" && loan.dateDue < todayIso),
+    [todayIso],
   );
 
   // Peta pinjaman aktif per assetId untuk mendeteksi status `terlambat` pada katalog
@@ -109,30 +127,33 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
     return map;
   }, [loans]);
 
-  function getCatalogDisplayStatus(
-    asset: AssetCatalogItem,
-  ): "tersedia" | "dipinjam" | "terlambat" | "rusak" {
-    if (asset.status === "dipinjam") {
-      const activeLoan = activeLoanByAssetId.get(asset.id);
-      if (activeLoan?.status === "terlambat") {
-        return "terlambat";
+  const getCatalogDisplayStatus = useCallback(
+    (
+      asset: AssetCatalogItem,
+    ): "tersedia" | "dipinjam" | "terlambat" | "rusak" => {
+      if (asset.status === "dipinjam") {
+        const activeLoan = activeLoanByAssetId.get(asset.id);
+        if (activeLoan && isLoanOverdue(activeLoan)) {
+          return "terlambat";
+        }
+        return "dipinjam";
       }
-      return "dipinjam";
-    }
-    return asset.status;
-  }
+      return asset.status;
+    },
+    [activeLoanByAssetId, isLoanOverdue],
+  );
 
   // Ringkasan angka atas
   const summary = useMemo(() => {
     const availableCount = assets.filter((a) => a.status === "tersedia").length;
     const borrowedCount = assets.filter((a) => a.status === "dipinjam").length;
     const damagedCount = assets.filter((a) => a.status === "rusak").length;
-    const overdueLoans = loans.filter((l) => l.status === "terlambat");
+    const overdueLoans = loans.filter((l) => isLoanOverdue(l));
     const runningFineTotal = overdueLoans.reduce((total, loan) => {
       const preview = calculateLoanFinePreview({
         dateDue: loan.dateDue,
-        comparisonDate: MOCK_REFERENCE_DATE,
-        policy: MOCK_ASSET_POLICY,
+        comparisonDate: todayIso,
+        policy: globalPolicy,
         category: categoryMap.get(loan.categoryId),
       });
       return total + preview.fineAmount;
@@ -145,7 +166,7 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
       overdueCount: overdueLoans.length,
       runningFineTotal,
     };
-  }, [assets, loans, categoryMap]);
+  }, [assets, loans, categoryMap, globalPolicy, todayIso, isLoanOverdue]);
 
   const filteredAssets = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -161,12 +182,19 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
         return false;
       }
       if (q) {
-        const hay = `${asset.code} ${asset.name} ${asset.categoryName} ${asset.conditionNote ?? ""}`.toLowerCase();
+        const hay =
+          `${asset.code} ${asset.name} ${asset.categoryName} ${asset.conditionNote ?? ""}`.toLowerCase();
         return hay.includes(q);
       }
       return true;
     });
-  }, [assets, search, categoryFilter, catalogStatusFilter, activeLoanByAssetId]);
+  }, [
+    assets,
+    search,
+    categoryFilter,
+    catalogStatusFilter,
+    getCatalogDisplayStatus,
+  ]);
 
   const filteredLoans = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -174,64 +202,42 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
       if (categoryFilter !== "all" && loan.categoryId !== categoryFilter) {
         return false;
       }
-      if (loanStatusFilter !== "all" && loan.status !== loanStatusFilter) {
+      const effectiveStatus = isLoanOverdue(loan) ? "terlambat" : loan.status;
+      if (loanStatusFilter !== "all" && effectiveStatus !== loanStatusFilter) {
         return false;
       }
       if (q) {
-        const hay = `${loan.loanNo} ${loan.assetCode} ${loan.assetName} ${loan.borrowerName} ${loan.borrowerNik}`.toLowerCase();
+        const hay =
+          `${loan.loanNo} ${loan.assetCode} ${loan.assetName} ${loan.borrowerName} ${loan.borrowerNik}`.toLowerCase();
         return hay.includes(q);
       }
       return true;
     });
-  }, [loans, search, categoryFilter, loanStatusFilter]);
+  }, [loans, search, categoryFilter, loanStatusFilter, isLoanOverdue]);
 
-  function handleBorrowSubmit(payload: {
+  async function handleBorrowSubmit(payload: {
     assetId: string;
     dateBorrow: string;
     dateDue: string;
     notes: string;
   }) {
-    const asset = assets.find((a) => a.id === payload.assetId);
-    if (!asset) {
-      return;
-    }
-    const nextNumber = String(loans.length + 1).padStart(4, "0");
-    const loanNo = `PINJ/2026/${nextNumber}`;
-    const newLoan: AssetLoanRecord = {
-      id: `loan-mock-${Date.now()}`,
-      loanNo,
-      employeeId: actor.id,
-      borrowerNik: actor.nik,
-      borrowerName: actor.fullName,
-      borrowerDepartment: "Departemen Aktif",
-      assetId: asset.id,
-      assetCode: asset.code,
-      assetName: asset.name,
-      categoryId: asset.categoryId,
-      categoryName: asset.categoryName,
+    setErrorBanner(null);
+    const res = await borrowAssetAction({
+      assetId: payload.assetId,
       dateBorrow: payload.dateBorrow,
       dateDue: payload.dateDue,
-      dateReturn: null,
-      status: "draft",
-      notes: payload.notes,
-      dailyFineSnapshot: null,
-      lateDaysSnapshot: null,
-      fineAmountSnapshot: null,
-      confirmedByName: null,
-      returnedByName: null,
-      createdAt: "2026-12-25T10:00:00.000Z",
-      updatedAt: "2026-12-25T10:00:00.000Z",
-    };
-
-    // TODO: connect to Server Action
-    setLoans((prev) => [newLoan, ...prev]);
+      notes: payload.notes || null,
+    });
+    if (!res.ok) {
+      setErrorBanner(res.error);
+      return;
+    }
+    setFeedbackBanner(res.message);
     setTab("loans");
-    setFeedbackBanner(
-      `Pengajuan pinjam ${loanNo} untuk ${asset.code} berhasil dibuat (mode simulasi UI).`,
-    );
+    router.refresh();
   }
 
-  function handleConfirmReturn(payload: {
+  async function handleConfirmReturn(payload: {
     loanId: string;
     dateReturn: string;
     dailyFineSnapshot: number;
@@ -241,51 +247,22 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
     conditionNote: string;
     notes: string;
   }) {
-    const targetLoan = loans.find((l) => l.id === payload.loanId);
-    if (!targetLoan) {
+    setErrorBanner(null);
+    const res = await returnAssetAction({
+      loanId: payload.loanId,
+      dateReturn: payload.dateReturn,
+      markAsDamaged: payload.markDamaged,
+      conditionNote: payload.conditionNote || null,
+    });
+    if (!res.ok) {
+      setErrorBanner(res.error);
       return;
     }
-
-    // TODO: connect to Server Action
-    setLoans((prev) =>
-      prev.map((loan) =>
-        loan.id === payload.loanId
-          ? {
-              ...loan,
-              dateReturn: payload.dateReturn,
-              status: "dikembalikan",
-              dailyFineSnapshot: payload.dailyFineSnapshot,
-              lateDaysSnapshot: payload.lateDaysSnapshot,
-              fineAmountSnapshot: payload.fineAmountSnapshot,
-              returnedByName: actor.fullName,
-              notes: payload.notes || loan.notes,
-              updatedAt: "2026-12-25T10:00:00.000Z",
-            }
-          : loan,
-      ),
-    );
-
-    setAssets((prev) =>
-      prev.map((asset) =>
-        asset.id === targetLoan.assetId
-          ? {
-              ...asset,
-              status: payload.markDamaged ? "rusak" : "tersedia",
-              conditionNote: payload.markDamaged
-                ? payload.conditionNote
-                : asset.conditionNote,
-              updatedAt: "2026-12-25T10:00:00.000Z",
-            }
-          : asset,
-      ),
-    );
-
-    setFeedbackBanner(
-      `Pengembalian ${targetLoan.loanNo} dikonfirmasi. Snapshot denda final: ${formatRupiah(payload.fineAmountSnapshot)}${payload.markDamaged ? " — aset ditandai rusak." : "."}`,
-    );
+    setFeedbackBanner(res.message);
+    router.refresh();
   }
 
-  function handleSaveAsset(payload: {
+  async function handleSaveAsset(payload: {
     id?: string;
     code: string;
     name: string;
@@ -293,41 +270,29 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
     status: AssetStatus;
     conditionNote: string;
   }) {
-    const category = categoryMap.get(payload.categoryId);
-    // TODO: connect to Server Action
-    if (payload.id) {
-      setAssets((prev) =>
-        prev.map((asset) =>
-          asset.id === payload.id
-            ? {
-                ...asset,
-                code: payload.code,
-                name: payload.name,
-                categoryId: payload.categoryId,
-                categoryName: category?.name ?? asset.categoryName,
-                status: payload.status,
-                conditionNote: payload.conditionNote || null,
-                updatedAt: "2026-12-25T10:00:00.000Z",
-              }
-            : asset,
-        ),
-      );
-      setFeedbackBanner(`Data aset ${payload.code} berhasil diperbarui.`);
-    } else {
-      const created: AssetCatalogItem = {
-        id: `ast-mock-${Date.now()}`,
-        code: payload.code,
-        name: payload.name,
-        categoryId: payload.categoryId,
-        categoryName: category?.name ?? "-",
-        status: payload.status,
-        conditionNote: payload.conditionNote || null,
-        createdAt: "2026-12-25T10:00:00.000Z",
-        updatedAt: "2026-12-25T10:00:00.000Z",
-      };
-      setAssets((prev) => [created, ...prev]);
-      setFeedbackBanner(`Aset baru ${payload.code} ditambahkan ke katalog.`);
+    setErrorBanner(null);
+    const res = payload.id
+      ? await updateAssetAction({
+          id: payload.id,
+          code: payload.code,
+          name: payload.name,
+          categoryId: payload.categoryId || null,
+          status: payload.status === "dipinjam" ? undefined : payload.status,
+          conditionNote: payload.conditionNote || null,
+        })
+      : await createAssetAction({
+          code: payload.code,
+          name: payload.name,
+          categoryId: payload.categoryId || null,
+          conditionNote: payload.conditionNote || null,
+        });
+
+    if (!res.ok) {
+      setErrorBanner(res.error);
+      return;
     }
+    setFeedbackBanner(res.message);
+    router.refresh();
   }
 
   return (
@@ -377,6 +342,23 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
             size="sm"
             variant="ghost"
             onClick={() => setFeedbackBanner(null)}
+          >
+            Tutup
+          </Button>
+        </div>
+      ) : null}
+
+      {/* Error Banner */}
+      {errorBanner ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-[3px] border-red-300 border-l-red-700 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          <span>{errorBanner}</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setErrorBanner(null)}
           >
             Tutup
           </Button>
@@ -507,7 +489,7 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
           onChange={(e) => setCategoryFilter(e.target.value)}
         >
           <option value="all">Semua Kategori</option>
-          {MOCK_ASSET_CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <option key={cat.id} value={cat.id}>
               {cat.name}
             </option>
@@ -554,8 +536,8 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
           emptyState={
             <EmptyState
               icon={<Package size={36} weight="regular" />}
-              title="Tidak ada aset yang cocok"
-              description="Ubah kata kunci pencarian atau filter kategori/status untuk melihat aset lain."
+              title="Belum ada aset yang cocok"
+              description="Tambahkan aset baru atau ubah kata kunci/filter untuk melihat katalog lain."
             />
           }
           columns={[
@@ -586,7 +568,7 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
               render: (item) => {
                 const cat = categoryMap.get(item.categoryId);
                 const rate =
-                  cat?.dailyFineOverride ?? MOCK_ASSET_POLICY.defaultDailyFine;
+                  cat?.dailyFineOverride ?? globalPolicy.defaultDailyFine;
                 return (
                   <div>
                     <p className="text-slate-900">{item.categoryName}</p>
@@ -607,8 +589,8 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
                   const preview = loan
                     ? calculateLoanFinePreview({
                         dateDue: loan.dateDue,
-                        comparisonDate: MOCK_REFERENCE_DATE,
-                        policy: MOCK_ASSET_POLICY,
+                        comparisonDate: todayIso,
+                        policy: globalPolicy,
                         category: categoryMap.get(item.categoryId),
                       })
                     : null;
@@ -640,7 +622,8 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
                         Pinjam
                       </Button>
                     ) : null}
-                    {activeLoan && canManageAssets ? (
+                    {activeLoan &&
+                    (canManageAssets || activeLoan.employeeId === actor.id) ? (
                       <Button
                         size="sm"
                         variant="secondary"
@@ -676,7 +659,7 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
             const activeLoan = activeLoanByAssetId.get(item.id);
             const cat = categoryMap.get(item.categoryId);
             const rate =
-              cat?.dailyFineOverride ?? MOCK_ASSET_POLICY.defaultDailyFine;
+              cat?.dailyFineOverride ?? globalPolicy.defaultDailyFine;
 
             return (
               <div
@@ -727,7 +710,8 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
                       Pinjam Aset
                     </Button>
                   ) : null}
-                  {activeLoan && canManageAssets ? (
+                  {activeLoan &&
+                  (canManageAssets || activeLoan.employeeId === actor.id) ? (
                     <Button
                       size="sm"
                       variant="secondary"
@@ -823,11 +807,14 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
                 const isReturned = loan.status === "dikembalikan";
                 const isActive =
                   loan.status === "dipinjam" || loan.status === "terlambat";
+                const displayStatus = isLoanOverdue(loan)
+                  ? "terlambat"
+                  : loan.status;
                 const preview = isActive
                   ? calculateLoanFinePreview({
                       dateDue: loan.dateDue,
-                      comparisonDate: MOCK_REFERENCE_DATE,
-                      policy: MOCK_ASSET_POLICY,
+                      comparisonDate: todayIso,
+                      policy: globalPolicy,
                       category: categoryMap.get(loan.categoryId),
                     })
                   : null;
@@ -837,7 +824,7 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
 
                 return (
                   <div className="flex flex-col items-end gap-1">
-                    <StatusBadge domain="loan" status={loan.status} />
+                    <StatusBadge domain="loan" status={displayStatus} />
                     {fineAmount > 0 ? (
                       <span className="font-mono text-xs font-semibold tabular-nums text-red-700">
                         {formatRupiah(fineAmount)}
@@ -862,11 +849,8 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
                 <div className="flex flex-wrap justify-end gap-2">
                   {(loan.status === "dipinjam" ||
                     loan.status === "terlambat") &&
-                  canManageAssets ? (
-                    <Button
-                      size="sm"
-                      onClick={() => setReturnTarget(loan)}
-                    >
+                  (canManageAssets || loan.employeeId === actor.id) ? (
+                    <Button size="sm" onClick={() => setReturnTarget(loan)}>
                       Kembalikan
                     </Button>
                   ) : null}
@@ -886,11 +870,14 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
             const isReturned = loan.status === "dikembalikan";
             const isActive =
               loan.status === "dipinjam" || loan.status === "terlambat";
+            const displayStatus = isLoanOverdue(loan)
+              ? "terlambat"
+              : loan.status;
             const preview = isActive
               ? calculateLoanFinePreview({
                   dateDue: loan.dateDue,
-                  comparisonDate: MOCK_REFERENCE_DATE,
-                  policy: MOCK_ASSET_POLICY,
+                  comparisonDate: todayIso,
+                  policy: globalPolicy,
                   category: categoryMap.get(loan.categoryId),
                 })
               : null;
@@ -900,13 +887,13 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
 
             return (
               <div
-                className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${LOAN_CARD_ACCENT[loan.status] ?? "border-l-slate-400"}`}
+                className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${LOAN_CARD_ACCENT[displayStatus] ?? "border-l-slate-400"}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-mono text-xs font-semibold tabular-nums text-teal-700">
                     {loan.loanNo}
                   </span>
-                  <StatusBadge domain="loan" status={loan.status} />
+                  <StatusBadge domain="loan" status={displayStatus} />
                 </div>
                 <p className="mt-1.5 text-base font-semibold text-slate-900">
                   {loan.assetName}
@@ -935,7 +922,8 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
                   </div>
                 </dl>
                 <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                  {isActive && canManageAssets ? (
+                  {isActive &&
+                  (canManageAssets || loan.employeeId === actor.id) ? (
                     <Button
                       size="sm"
                       className="flex-1"
@@ -947,7 +935,12 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
                   <Button
                     size="sm"
                     variant="secondary"
-                    className={isActive && canManageAssets ? "" : "flex-1"}
+                    className={
+                      isActive &&
+                      (canManageAssets || loan.employeeId === actor.id)
+                        ? ""
+                        : "flex-1"
+                    }
                     onClick={() => setPrintTarget(loan)}
                   >
                     <Printer size={16} weight="regular" aria-hidden="true" />
@@ -965,9 +958,10 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
         open={Boolean(borrowTarget)}
         onClose={() => setBorrowTarget(null)}
         asset={borrowTarget}
-        category={
-          borrowTarget ? (categoryMap.get(borrowTarget.categoryId) ?? null) : null
-        }
+        availableAssets={assets.filter((item) => item.status === "tersedia")}
+        categories={categories}
+        globalPolicy={globalPolicy}
+        todayIso={todayIso}
         onSubmitBorrow={handleBorrowSubmit}
       />
 
@@ -997,7 +991,7 @@ export function AssetsWorkspace({ actor }: { actor: ActiveEmployeeSession }) {
             setIsAssetModalOpen(false);
             setEditingAsset(null);
           }}
-          categories={MOCK_ASSET_CATEGORIES}
+          categories={categories}
           editing={editingAsset}
           onSaveAsset={handleSaveAsset}
         />
