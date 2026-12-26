@@ -29,6 +29,7 @@ import {
   type SubmitDraftHrRequestInput,
 } from "@/features/requests/schemas";
 import type { LeavePayload, RequestType } from "@/features/requests/types";
+import { createNotification } from "@/shared/lib/notifications";
 
 const REQUEST_TYPE_TO_DOC_TYPE: Record<RequestType, DocType> = {
   leave: "CUTI",
@@ -239,6 +240,18 @@ export async function createHrRequest(
             ? "Diajukan langsung ke HR (tanpa atasan langsung)."
             : "Pengajuan dikirim ke atasan langsung.",
       });
+      if (routing.currentLeadId) {
+        await createNotification(
+          {
+            employeeId: routing.currentLeadId,
+            type: "approval_needed",
+            title: `Pengajuan Baru: ${created.requestNo}`,
+            message: "Ada pengajuan HR baru dari tim Anda yang menunggu persetujuan.",
+            targetUrl: "/approvals",
+          },
+          tx,
+        );
+      }
     }
 
     await logAudit(
@@ -353,6 +366,19 @@ export async function submitDraftHrRequest(
       action: "submit",
       note: "Draft dikirim untuk proses persetujuan.",
     });
+
+    if (routing.currentLeadId) {
+      await createNotification(
+        {
+          employeeId: routing.currentLeadId,
+          type: "approval_needed",
+          title: `Pengajuan Baru: ${existing.requestNo}`,
+          message: "Ada pengajuan HR baru dari tim Anda yang menunggu persetujuan.",
+          targetUrl: "/approvals",
+        },
+        tx,
+      );
+    }
 
     await logAudit(
       {

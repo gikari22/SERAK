@@ -22,46 +22,45 @@ import {
   POPOVER_TRANSITION,
   POPOVER_VARIANTS,
 } from "@/shared/ui/motion-presets";
-import { MOCK_NOTIFICATIONS } from "@/features/notifications/mock-data";
-import type {
-  NotificationRecord,
-  NotificationType,
-} from "@/features/notifications/types";
+import type { NotificationFeedItem } from "@/shared/lib/notifications";
+import {
+  markAllNotificationsReadAction,
+  markNotificationReadAction,
+} from "@/features/notifications/actions";
 
 export type NotificationFilter = "all" | "unread";
 
-export function useNotificationsCenter(serverUnreadCount: number) {
-  const [items, setItems] = useState<NotificationRecord[]>(() =>
-    MOCK_NOTIFICATIONS.map((item) => ({ ...item })),
-  );
+export function useNotificationsCenter(
+  serverUnreadCount: number,
+  initialItems: NotificationFeedItem[] = [],
+) {
+  const [items, setItems] = useState<NotificationFeedItem[]>(initialItems);
   const [isOpen, setIsOpen] = useState(false);
   const [filter, setFilter] = useState<NotificationFilter>("all");
 
-  // Saat backend sudah terhubung, serverUnreadCount akan menggantikan nilai mock.
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
+
   const unreadCount =
-    serverUnreadCount >= 0
+    items.length > 0
       ? items.filter((item) => !item.isRead).length
-      : 0;
+      : Math.max(0, serverUnreadCount);
 
   function markAsRead(id: string) {
-    // TODO: connect to Server Action
     setItems((prev) =>
       prev.map((item) =>
-        item.id === id && !item.isRead
-          ? { ...item, isRead: true, readAt: new Date().toISOString() }
-          : item,
+        item.id === id && !item.isRead ? { ...item, isRead: true } : item,
       ),
     );
+    void markNotificationReadAction(id);
   }
 
   function markAllAsRead() {
-    // TODO: connect to Server Action
-    const nowIso = new Date().toISOString();
     setItems((prev) =>
-      prev.map((item) =>
-        item.isRead ? item : { ...item, isRead: true, readAt: nowIso },
-      ),
+      prev.map((item) => (item.isRead ? item : { ...item, isRead: true })),
     );
+    void markAllNotificationsReadAction();
   }
 
   return {
@@ -76,7 +75,7 @@ export function useNotificationsCenter(serverUnreadCount: number) {
   };
 }
 
-function getNotificationIcon(type: NotificationType): ReactNode {
+function getNotificationIcon(type: string): ReactNode {
   const iconProps = {
     size: 18,
     weight: "regular" as const,
@@ -181,7 +180,7 @@ export function NotificationBellButton({
 export interface NotificationPanelProps {
   isOpen: boolean;
   onClose: () => void;
-  items: readonly NotificationRecord[];
+  items: readonly NotificationFeedItem[];
   unreadCount: number;
   filter: NotificationFilter;
   onFilterChange: (next: NotificationFilter) => void;
