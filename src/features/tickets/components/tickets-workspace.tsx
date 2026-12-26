@@ -1,14 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ChatCircleText,
   CheckCircle,
   MagnifyingGlass,
   Plus,
   Ticket,
+  WarningCircle,
 } from "@phosphor-icons/react/ssr";
-import { DEFAULT_TICKET_SLA_HOURS } from "@/shared/constants/defaults";
+import type { TicketSlaHoursSetting } from "@/shared/constants/defaults";
 import { formatDateTimeWib } from "@/shared/lib/format";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
 import {
@@ -21,17 +23,20 @@ import {
   Select,
   StatusBadge,
 } from "@/shared/ui";
+import {
+  addTicketCommentAction,
+  createTicketAction,
+  updateTicketAction,
+} from "@/features/tickets/actions";
 import { CreateTicketModal } from "@/features/tickets/components/create-ticket-modal";
 import { TicketDetailDrawer } from "@/features/tickets/components/ticket-detail-drawer";
 import {
   computeTicketSlaStatus,
-  MOCK_TICKET_ASSIGNEES,
-  MOCK_TICKET_DEPARTMENTS,
-  MOCK_TICKET_REFERENCE_NOW,
-  MOCK_TICKETS,
   TICKET_STATUS_LABELS,
 } from "@/features/tickets/mock-data";
 import type {
+  TicketAssigneeOption,
+  TicketDepartmentOption,
   TicketItem,
   TicketPriority,
   TicketSlaStatus,
@@ -46,15 +51,19 @@ const SLA_CARD_ACCENT: Record<TicketSlaStatus, string> = {
 
 export function TicketsWorkspace({
   actor,
+  initialTickets,
+  departments,
+  assignees,
+  slaHours,
 }: {
   actor: ActiveEmployeeSession;
+  initialTickets: TicketItem[];
+  departments: TicketDepartmentOption[];
+  assignees: TicketAssigneeOption[];
+  slaHours: TicketSlaHoursSetting;
 }) {
-  const [tickets, setTickets] = useState<TicketItem[]>(() =>
-    MOCK_TICKETS.map((t) => ({
-      ...t,
-      comments: t.comments.map((c) => ({ ...c })),
-    })),
-  );
+  const router = useRouter();
+  const [tickets, setTickets] = useState<TicketItem[]>(initialTickets);
 
   const [search, setSearch] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<TicketPriority | "all">(
@@ -66,6 +75,11 @@ export function TicketsWorkspace({
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTickets(initialTickets);
+  }, [initialTickets]);
 
   const selectedTicket = useMemo(
     () => tickets.find((t) => t.id === selectedTicketId) ?? null,
@@ -119,7 +133,7 @@ export function TicketsWorkspace({
     });
   }, [enrichedTickets, search, priorityFilter, slaFilter, deptFilter]);
 
-  function handleCreateTicket(payload: {
+  async function handleCreateTicket(payload: {
     targetDepartmentId: string;
     category: string;
     priority: TicketPriority;
@@ -129,121 +143,68 @@ export function TicketsWorkspace({
     attachmentFileName: string | null;
     attachmentSizeBytes: number | null;
   }) {
-    const dept = MOCK_TICKET_DEPARTMENTS.find(
-      (d) => d.id === payload.targetDepartmentId,
-    );
-    const nextNum = String(tickets.length + 1).padStart(4, "0");
-    const ticketNo = `TKT/2026/${nextNum}`;
-    const slaHours = DEFAULT_TICKET_SLA_HOURS[payload.priority];
-    const nowMs = Date.parse(MOCK_TICKET_REFERENCE_NOW);
-    const slaDueIso = new Date(nowMs + slaHours * 3_600_000).toISOString();
+    setErrorBanner(null);
+    setFeedbackBanner(null);
 
-    const created: TicketItem = {
-      id: `tkt-mock-${Date.now()}`,
-      ticketNo,
-      reporterId: actor.id,
-      reporterNik: actor.nik,
-      reporterName: actor.fullName,
-      sourceDepartmentCode: "OPS",
-      sourceDepartmentName: "Departemen Aktif",
+    const result = await createTicketAction({
       targetDepartmentId: payload.targetDepartmentId,
-      targetDepartmentCode: dept?.code ?? "IT",
-      targetDepartmentName: dept?.name ?? "-",
-      assigneeId: null,
-      assigneeNik: null,
-      assigneeName: null,
       category: payload.category,
       priority: payload.priority,
-      status: "open",
       title: payload.title,
       description: payload.description,
-      attachmentFileName: payload.attachmentFileName,
-      attachmentSizeBytes: payload.attachmentSizeBytes,
       erpRefNumber: payload.erpRefNumber,
-      slaDueAt: slaDueIso,
-      resolvedAt: null,
-      closedAt: null,
-      comments: [],
-      createdAt: MOCK_TICKET_REFERENCE_NOW,
-      updatedAt: MOCK_TICKET_REFERENCE_NOW,
-    };
+    });
 
-    // TODO: connect to Server Action
-    setTickets((prev) => [created, ...prev]);
+    if (!result.ok) {
+      setErrorBanner(result.error);
+      return;
+    }
+
     setFeedbackBanner(
-      `Tiket baru ${ticketNo} dikirim ke divisi ${created.targetDepartmentCode} (target SLA ${slaHours} jam).`,
+      `Tiket baru ${result.data.ticketNo} berhasil dibuat (target SLA ${slaHours[payload.priority]} jam).`,
     );
+    router.refresh();
   }
 
-  function handleUpdateTicketMeta(payload: {
+  async function handleUpdateTicketMeta(payload: {
     ticketId: string;
     status: TicketStatus;
     assigneeId: string | null;
     erpRefNumber: string | null;
   }) {
-    const pic = payload.assigneeId
-      ? MOCK_TICKET_ASSIGNEES.find((p) => p.id === payload.assigneeId) ?? null
-      : null;
+    setErrorBanner(null);
+    setFeedbackBanner(null);
 
-    // TODO: connect to Server Action
-    setTickets((prev) =>
-      prev.map((ticket) =>
-        ticket.id === payload.ticketId
-          ? {
-              ...ticket,
-              status: payload.status,
-              assigneeId: pic?.id ?? null,
-              assigneeNik: pic?.nik ?? null,
-              assigneeName: pic?.fullName ?? null,
-              erpRefNumber: payload.erpRefNumber,
-              resolvedAt:
-                payload.status === "resolved"
-                  ? (ticket.resolvedAt ?? MOCK_TICKET_REFERENCE_NOW)
-                  : ticket.resolvedAt,
-              closedAt:
-                payload.status === "closed"
-                  ? (ticket.closedAt ?? MOCK_TICKET_REFERENCE_NOW)
-                  : ticket.closedAt,
-              updatedAt: MOCK_TICKET_REFERENCE_NOW,
-            }
-          : ticket,
-      ),
+    const result = await updateTicketAction(payload);
+    if (!result.ok) {
+      setErrorBanner(result.error);
+      return;
+    }
+
+    setFeedbackBanner(
+      `Tiket ${result.data.ticketNo} berhasil diperbarui.`,
     );
-    setFeedbackBanner("Status, PIC, dan referensi ERP tiket berhasil diperbarui.");
+    router.refresh();
   }
 
-  function handleAddComment(payload: {
+  async function handleAddComment(payload: {
     ticketId: string;
     body: string;
     attachmentFileName: string | null;
     attachmentSizeBytes: number | null;
   }) {
-    // TODO: connect to Server Action
-    setTickets((prev) =>
-      prev.map((ticket) =>
-        ticket.id === payload.ticketId
-          ? {
-              ...ticket,
-              comments: [
-                ...ticket.comments,
-                {
-                  id: `cmt-mock-${Date.now()}`,
-                  ticketId: ticket.id,
-                  authorId: actor.id,
-                  authorNik: actor.nik,
-                  authorName: actor.fullName,
-                  authorDepartmentCode: "OPS",
-                  body: payload.body,
-                  attachmentFileName: payload.attachmentFileName,
-                  attachmentSizeBytes: payload.attachmentSizeBytes,
-                  createdAt: MOCK_TICKET_REFERENCE_NOW,
-                },
-              ],
-              updatedAt: MOCK_TICKET_REFERENCE_NOW,
-            }
-          : ticket,
-      ),
-    );
+    setErrorBanner(null);
+    const result = await addTicketCommentAction({
+      ticketId: payload.ticketId,
+      body: payload.body,
+    });
+
+    if (!result.ok) {
+      setErrorBanner(result.error);
+      return;
+    }
+
+    router.refresh();
   }
 
   return (
@@ -252,7 +213,7 @@ export function TicketsWorkspace({
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
           <p className="label-micro text-slate-600">
-            Kolaborasi Operasional
+            Kolaborasi Operasional · {actor.fullName}
           </p>
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-slate-900">
             Tiket Antar Divisi
@@ -268,6 +229,31 @@ export function TicketsWorkspace({
           <span>Buat Tiket Baru</span>
         </Button>
       </header>
+
+      {/* Error Banner */}
+      {errorBanner ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-[3px] border-red-300 border-l-red-700 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          <div className="flex items-center gap-2">
+            <WarningCircle
+              size={18}
+              weight="regular"
+              aria-hidden="true"
+              className="shrink-0 text-red-700"
+            />
+            <span>{errorBanner}</span>
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setErrorBanner(null)}
+          >
+            Tutup
+          </Button>
+        </div>
+      ) : null}
 
       {/* Feedback Banner */}
       {feedbackBanner ? (
@@ -366,10 +352,10 @@ export function TicketsWorkspace({
           }
         >
           <option value="all">Semua Prioritas</option>
-          <option value="urgent">Darurat (4 jam)</option>
-          <option value="high">Tinggi (24 jam)</option>
-          <option value="medium">Normal (48 jam)</option>
-          <option value="low">Rendah (120 jam)</option>
+          <option value="urgent">Darurat ({slaHours.urgent} jam)</option>
+          <option value="high">Tinggi ({slaHours.high} jam)</option>
+          <option value="medium">Normal ({slaHours.medium} jam)</option>
+          <option value="low">Rendah ({slaHours.low} jam)</option>
         </Select>
 
         <Select
@@ -391,7 +377,7 @@ export function TicketsWorkspace({
           onChange={(e) => setDeptFilter(e.target.value)}
         >
           <option value="all">Semua Divisi Tujuan</option>
-          {MOCK_TICKET_DEPARTMENTS.map((dept) => (
+          {departments.map((dept) => (
             <option key={dept.id} value={dept.id}>
               {dept.name} ({dept.code})
             </option>
@@ -571,6 +557,8 @@ export function TicketsWorkspace({
       <CreateTicketModal
         open={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
+        departments={departments}
+        slaHours={slaHours}
         onCreateTicket={handleCreateTicket}
       />
 
@@ -578,6 +566,7 @@ export function TicketsWorkspace({
         open={Boolean(selectedTicket)}
         onClose={() => setSelectedTicketId(null)}
         ticket={selectedTicket}
+        assignees={assignees}
         onUpdateTicketMeta={handleUpdateTicketMeta}
         onAddComment={handleAddComment}
       />
