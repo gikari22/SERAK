@@ -1,43 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { CalendarBlank, Info } from "@phosphor-icons/react/ssr";
+import { useEffect, useMemo, useState } from "react";
+import { MagnifyingGlass } from "@phosphor-icons/react/ssr";
+import type { AssetLoanPolicySetting } from "@/shared/constants/defaults";
 import { formatRupiah } from "@/shared/lib/format";
-import {
-  Button,
-  ErrorSummary,
-  FormField,
-  Input,
-  Modal,
-  Textarea,
-  type ErrorSummaryItem,
-} from "@/shared/ui";
-import {
-  diffDaysBetweenDates,
-  MOCK_ASSET_POLICY,
-  MOCK_REFERENCE_DATE,
-} from "@/features/assets/mock-data";
+import { Button, Input, Modal } from "@/shared/ui";
 import type {
   AssetCatalogItem,
   AssetCategoryRecord,
 } from "@/features/assets/types";
 
-export interface BorrowAssetModalProps {
-  open: boolean;
-  onClose: () => void;
-  asset: AssetCatalogItem | null;
-  category: AssetCategoryRecord | null;
-  onSubmitBorrow: (payload: {
-    assetId: string;
-    dateBorrow: string;
-    dateDue: string;
-    notes: string;
-  }) => void;
-}
-
-function addDaysIso(baseIso: string, days: number): string {
-  const [y, m, d] = baseIso.split("-").map(Number);
-  const dt = new Date(Date.UTC(y ?? 2026, (m ?? 1) - 1, (d ?? 1) + days));
+function addDaysIso(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
   return dt.toISOString().slice(0, 10);
 }
 
@@ -45,226 +20,260 @@ export function BorrowAssetModal({
   open,
   onClose,
   asset,
-  category,
+  availableAssets,
+  categories,
+  globalPolicy,
+  todayIso,
   onSubmitBorrow,
-}: BorrowAssetModalProps) {
-  const maxLoanDays =
-    category?.maxLoanDaysOverride ?? MOCK_ASSET_POLICY.maxLoanDays;
-  const effectiveDailyFine =
-    category?.dailyFineOverride ?? MOCK_ASSET_POLICY.defaultDailyFine;
-  const graceDays =
-    category?.gracePeriodDaysOverride ?? MOCK_ASSET_POLICY.gracePeriodDays;
-
-  const [dateBorrow, setDateBorrow] = useState(MOCK_REFERENCE_DATE);
-  const [dateDue, setDateDue] = useState(
-    addDaysIso(MOCK_REFERENCE_DATE, Math.min(3, maxLoanDays)),
-  );
+}: {
+  open: boolean;
+  onClose: () => void;
+  asset: AssetCatalogItem | null;
+  availableAssets: AssetCatalogItem[];
+  categories: AssetCategoryRecord[];
+  globalPolicy: AssetLoanPolicySetting;
+  todayIso: string;
+  onSubmitBorrow: (payload: {
+    assetId: string;
+    dateBorrow: string;
+    dateDue: string;
+    notes: string;
+  }) => Promise<void> | void;
+}) {
+  const [assetQuery, setAssetQuery] = useState("");
+  const [selectedAssetId, setSelectedAssetId] = useState<string>("");
+  const [dateBorrow, setDateBorrow] = useState(todayIso);
+  const [dateDue, setDateDue] = useState(() => addDaysIso(todayIso, 3));
   const [notes, setNotes] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [summaryErrors, setSummaryErrors] = useState<ErrorSummaryItem[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
-  if (!asset) {
-    return null;
-  }
-
-  const loanDurationDays =
-    dateBorrow && dateDue ? diffDaysBetweenDates(dateBorrow, dateDue) : 0;
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!asset) {
-      return;
-    }
-
-    const nextFieldErrors: Record<string, string> = {};
-    const nextSummary: ErrorSummaryItem[] = [];
-
-    if (!dateBorrow) {
-      nextFieldErrors.dateBorrow = "Tanggal pinjam wajib diisi.";
-      nextSummary.push({
-        fieldId: "borrow-date",
-        message: "Tanggal pinjam wajib diisi.",
-      });
-    }
-
-    if (!dateDue) {
-      nextFieldErrors.dateDue = "Tanggal jatuh tempo wajib diisi.";
-      nextSummary.push({
-        fieldId: "borrow-due",
-        message: "Tanggal jatuh tempo wajib diisi.",
-      });
-    } else if (dateBorrow && dateDue < dateBorrow) {
-      nextFieldErrors.dateDue =
-        "Tanggal jatuh tempo tidak boleh lebih awal dari tanggal pinjam.";
-      nextSummary.push({
-        fieldId: "borrow-due",
-        message: "Tanggal jatuh tempo harus sama atau setelah tanggal pinjam.",
-      });
-    } else if (loanDurationDays > maxLoanDays) {
-      const msg = `Durasi pinjam maksimal ${maxLoanDays} hari untuk kategori ini.`;
-      nextFieldErrors.dateDue = msg;
-      nextSummary.push({ fieldId: "borrow-due", message: msg });
-    }
-
-    if (notes.trim().length < 5) {
-      const msg = "Keperluan operasional wajib diisi minimal 5 karakter.";
-      nextFieldErrors.notes = msg;
-      nextSummary.push({ fieldId: "borrow-notes", message: msg });
-    }
-
-    setFieldErrors(nextFieldErrors);
-    setSummaryErrors(nextSummary);
-
-    if (nextSummary.length > 0) {
-      return;
-    }
-
-    // TODO: connect to Server Action
-    onSubmitBorrow({
-      assetId: asset.id,
-      dateBorrow,
-      dateDue,
-      notes: notes.trim(),
-    });
+  useEffect(() => {
+    if (!open) return;
+    setAssetQuery("");
+    setSelectedAssetId(asset?.id ?? "");
+    setDateBorrow(todayIso);
+    setDateDue(addDaysIso(todayIso, 3));
     setNotes("");
-    setFieldErrors({});
-    setSummaryErrors([]);
-    onClose();
+    setFormError(null);
+  }, [open, asset, todayIso]);
+
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories],
+  );
+
+  const selectedAsset = useMemo(() => {
+    if (asset && selectedAssetId === asset.id) return asset;
+    return availableAssets.find((a) => a.id === selectedAssetId) ?? null;
+  }, [asset, availableAssets, selectedAssetId]);
+
+  const filteredAvailable = useMemo(() => {
+    const q = assetQuery.trim().toLowerCase();
+    if (!q) return availableAssets;
+    return availableAssets.filter((item) =>
+      `${item.code} ${item.name} ${item.categoryName}`
+        .toLowerCase()
+        .includes(q),
+    );
+  }, [availableAssets, assetQuery]);
+
+  const selectedCategory = selectedAsset
+    ? (categoryMap.get(selectedAsset.categoryId) ?? null)
+    : null;
+  const maxLoanDays =
+    selectedCategory?.maxLoanDaysOverride ?? globalPolicy.maxLoanDays;
+  const dailyFine = globalPolicy.fineEnabled
+    ? (selectedCategory?.dailyFineOverride ?? globalPolicy.defaultDailyFine)
+    : 0;
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!selectedAsset) {
+      setFormError("Pilih aset yang ingin dipinjam terlebih dahulu.");
+      return;
+    }
+    if (dateDue < dateBorrow) {
+      setFormError("Tanggal jatuh tempo tidak boleh sebelum tanggal pinjam.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await onSubmitBorrow({
+        assetId: selectedAsset.id,
+        dateBorrow,
+        dateDue,
+        notes: notes.trim(),
+      });
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title="Ajukan Pinjam Aset"
-      description="Transaksi dilindungi mekanisme anti double-borrow saat konfirmasi GA/HR."
-      maxWidthClass="max-w-lg"
-    >
-      <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <ErrorSummary errors={summaryErrors} />
-
-        {/* Asset Summary */}
-        <div className="rounded-lg border border-l-[3px] border-slate-200 border-l-teal-700 bg-slate-50 p-3.5">
-          <p className="font-mono text-xs font-semibold text-teal-700">
-            {asset.code}
-          </p>
-          <p className="mt-0.5 text-base font-semibold text-slate-900">
-            {asset.name}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-600">{asset.categoryName}</p>
-          <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 border-t border-slate-200 pt-2 text-xs text-slate-700">
-            <span>
-              Maks. pinjam:{" "}
-              <strong className="font-mono tabular-nums">
-                {maxLoanDays} hari
-              </strong>
-            </span>
-            <span>
-              Tarif denda:{" "}
-              <strong className="font-mono tabular-nums">
-                {formatRupiah(effectiveDailyFine)}/hari
-              </strong>
-            </span>
-            {graceDays > 0 ? (
-              <span>
-                Grace period:{" "}
-                <strong className="font-mono tabular-nums">
-                  {graceDays} hari
-                </strong>
-              </span>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <FormField
-            id="borrow-date"
-            label="Tanggal Pinjam"
-            required
-            error={fieldErrors.dateBorrow}
+    <Modal open={open} onClose={onClose} title="Ajukan Peminjaman Aset">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {formError ? (
+          <div
+            role="alert"
+            className="rounded-md border border-l-[3px] border-red-300 border-l-red-700 bg-red-50 px-3 py-2 text-sm text-red-900"
           >
+            {formError}
+          </div>
+        ) : null}
+
+        {/* Pencarian & Pilih Aset */}
+        {!asset ? (
+          <div className="space-y-2">
+            <label
+              htmlFor="borrow-asset-search"
+              className="block text-sm font-medium text-slate-800"
+            >
+              Cari & Pilih Aset Tersedia *
+            </label>
+            <div className="relative">
+              <MagnifyingGlass
+                size={16}
+                weight="regular"
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <Input
+                id="borrow-asset-search"
+                value={assetQuery}
+                onChange={(e) => setAssetQuery(e.target.value)}
+                placeholder="Ketik kode ERP, nama aset, atau kategori..."
+                className="pl-9"
+              />
+            </div>
+
+            <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-md border border-slate-200 bg-slate-50 p-2">
+              {filteredAvailable.length === 0 ? (
+                <p className="py-4 text-center text-xs text-slate-500">
+                  Tidak ada aset tersedia yang cocok.
+                </p>
+              ) : (
+                filteredAvailable.map((item) => {
+                  const isSelected = item.id === selectedAssetId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setSelectedAssetId(item.id)}
+                      className={[
+                        "flex w-full cursor-pointer items-center justify-between rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                        isSelected
+                          ? "border-teal-700 bg-teal-50 text-teal-950"
+                          : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50",
+                      ].join(" ")}
+                    >
+                      <div>
+                        <p className="font-semibold">{item.name}</p>
+                        <p className="font-mono text-xs text-slate-600">
+                          {item.code} · {item.categoryName}
+                        </p>
+                      </div>
+                      {isSelected ? (
+                        <span className="font-mono text-xs font-semibold text-teal-700">
+                          Dipilih
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        ) : null}
+
+        {/* Info Aset Terpilih & Aturan */}
+        {selectedAsset ? (
+          <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
+            <p className="font-semibold text-slate-900">
+              {selectedAsset.name}{" "}
+              <span className="font-mono font-normal text-slate-600">
+                ({selectedAsset.code})
+              </span>
+            </p>
+            <p className="mt-1">
+              Maks. pinjam:{" "}
+              <strong className="font-mono">{maxLoanDays} hari</strong> · Tarif
+              denda:{" "}
+              <strong className="font-mono">
+                {formatRupiah(dailyFine)}/hari
+              </strong>
+            </p>
+            <p className="mt-1 text-slate-600">
+              Pengajuan akan masuk sebagai <strong>Draf</strong> dan aktif
+              setelah disetujui Atasan / HR / Admin.
+            </p>
+          </div>
+        ) : null}
+
+        {/* Tanggal Pinjam & Jatuh Tempo */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="borrow-date"
+              className="mb-1 block text-sm font-medium text-slate-800"
+            >
+              Tanggal Pinjam *
+            </label>
             <Input
               id="borrow-date"
               type="date"
               value={dateBorrow}
-              hasError={Boolean(fieldErrors.dateBorrow)}
               onChange={(e) => setDateBorrow(e.target.value)}
               required
             />
-          </FormField>
-
-          <FormField
-            id="borrow-due"
-            label="Tanggal Kembali (Jatuh Tempo)"
-            required
-            error={fieldErrors.dateDue}
-          >
+          </div>
+          <div>
+            <label
+              htmlFor="due-date"
+              className="mb-1 block text-sm font-medium text-slate-800"
+            >
+              Jatuh Tempo *
+            </label>
             <Input
-              id="borrow-due"
+              id="due-date"
               type="date"
               value={dateDue}
               min={dateBorrow}
-              hasError={Boolean(fieldErrors.dateDue)}
               onChange={(e) => setDateDue(e.target.value)}
               required
             />
-          </FormField>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
-          <CalendarBlank
-            size={16}
-            weight="regular"
-            aria-hidden="true"
-            className="shrink-0 text-teal-700"
-          />
-          <span>
-            Durasi peminjaman:{" "}
-            <strong className="font-mono tabular-nums text-slate-900">
-              {Math.max(0, loanDurationDays)} hari
-            </strong>{" "}
-            (batas kebijakan{" "}
-            <span className="font-mono tabular-nums">{maxLoanDays} hari</span>).
-          </span>
-        </div>
-
-        <FormField
-          id="borrow-notes"
-          label="Keperluan Peminjaman"
-          hint="Jelaskan lokasi kerja atau tujuan operasional penggunaan aset."
-          required
-          error={fieldErrors.notes}
-        >
-          <Textarea
+        {/* Keperluan / Catatan */}
+        <div>
+          <label
+            htmlFor="borrow-notes"
+            className="mb-1 block text-sm font-medium text-slate-800"
+          >
+            Keperluan / Catatan
+          </label>
+          <textarea
             id="borrow-notes"
-            value={notes}
-            hasError={Boolean(fieldErrors.notes)}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Contoh: Stok opname bulanan Gudang B shift pagi"
             rows={3}
-            required
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Contoh: Kunjungan operasional gudang Cikarang"
+            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-700 focus:outline-none"
           />
-        </FormField>
-
-        <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
-          <Info
-            size={16}
-            weight="regular"
-            aria-hidden="true"
-            className="mt-0.5 shrink-0"
-          />
-          <span>
-            Pengajuan akan diteruskan sebagai draf hingga petugas GA/HR
-            mengonfirmasi serah terima fisik dan menerbitkan nomor{" "}
-            <span className="font-mono font-semibold">PINJ/YYYY/XXXX</span>.
-          </span>
         </div>
 
-        <div className="flex flex-wrap justify-end gap-2 pt-2">
+        <div className="flex justify-end gap-2 border-t border-slate-200 pt-3">
           <Button type="button" variant="secondary" onClick={onClose}>
             Batal
           </Button>
-          <Button type="submit">Kirim Pengajuan Pinjam</Button>
+          <Button type="submit" disabled={submitting || !selectedAsset}>
+            {submitting ? "Mengajukan..." : "Kirim Pengajuan (Draf)"}
+          </Button>
         </div>
       </form>
     </Modal>

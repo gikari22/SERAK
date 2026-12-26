@@ -62,6 +62,7 @@ export const assetLoans = pgTable(
     dateBorrow: date("date_borrow").notNull(),
     dateDue: date("date_due").notNull(),
     dateReturn: date("date_return"),
+    returnedAt: timestamp("returned_at", { withTimezone: true }),
     status: loanStatusEnum("status").notNull().default("draft"),
     notes: text("notes"),
     dailyFineSnapshot: numeric("daily_fine_snapshot", {

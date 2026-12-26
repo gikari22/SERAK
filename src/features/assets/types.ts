@@ -61,6 +61,7 @@ export interface AssetLoanRecord {
   dateBorrow: string;
   dateDue: string;
   dateReturn: string | null;
+  returnedAt?: string | null;
   status: LoanStatus;
   notes: string | null;
   dailyFineSnapshot: number | null;
