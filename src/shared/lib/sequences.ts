@@ -2,7 +2,15 @@ import { sql } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/db";
 import { documentSequences } from "@/db/schema";
 
-export const DOC_TYPES = ["PINJ", "REQ", "TKT"] as const;
+export const DOC_TYPES = [
+  "PINJ",
+  "REQ",
+  "CUTI",
+  "IZIN",
+  "SPL",
+  "ABS",
+  "TKT",
+] as const;
 export type DocType = (typeof DOC_TYPES)[number];
 
 export interface NextDocNumberOptions {

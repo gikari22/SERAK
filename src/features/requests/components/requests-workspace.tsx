@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CalendarBlank,
   CheckCircle,
@@ -9,6 +10,7 @@ import {
   Paperclip,
   Plus,
   Users,
+  WarningCircle,
 } from "@phosphor-icons/react/ssr";
 import { formatDateWib } from "@/shared/lib/format";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
@@ -22,19 +24,22 @@ import {
   Select,
   StatusBadge,
 } from "@/shared/ui";
+import {
+  cancelHrRequestAction,
+  createHrRequestAction,
+} from "@/features/requests/actions";
 import { CreateRequestModal } from "@/features/requests/components/create-request-modal";
 import { RequestDetailModal } from "@/features/requests/components/request-detail-modal";
 import { TeamCalendarPanel } from "@/features/requests/components/team-calendar-panel";
 import {
   ATTENDANCE_ISSUE_LABELS,
   LEAVE_SUBTYPE_LABELS,
-  MOCK_HR_REQUESTS,
-  MOCK_LEAVE_BALANCE,
   PERMIT_CATEGORY_LABELS,
   REQUEST_TYPE_LABELS,
 } from "@/features/requests/mock-data";
 import type {
   HrRequestItem,
+  LeaveBalanceSummary,
   RequestPayload,
   RequestStatus,
   RequestType,
@@ -122,13 +127,16 @@ function ApprovalStepIndicator({ item }: { item: HrRequestItem }) {
 
 export function RequestsWorkspace({
   actor,
+  initialRequests,
+  leaveBalance,
 }: {
   actor: ActiveEmployeeSession;
+  initialRequests: HrRequestItem[];
+  leaveBalance: LeaveBalanceSummary;
 }) {
+  const router = useRouter();
   const [tab, setTab] = useState<RequestsTab>("mine");
-  const [requests, setRequests] = useState<HrRequestItem[]>(() =>
-    MOCK_HR_REQUESTS.map((item) => ({ ...item })),
-  );
+  const [requests, setRequests] = useState<HrRequestItem[]>(initialRequests);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<RequestType | "all">("all");
   const [statusFilter, setStatusFilter] = useState<RequestStatus | "all">(
@@ -139,6 +147,11 @@ export function RequestsWorkspace({
     null,
   );
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRequests(initialRequests);
+  }, [initialRequests]);
 
   const filteredRequests = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -151,73 +164,54 @@ export function RequestsWorkspace({
       }
       if (q) {
         const summary = summarizePayload(item.payload);
-        const hay = `${item.requestNo} ${REQUEST_TYPE_LABELS[item.type]} ${summary.title} ${item.attachmentFileName ?? ""}`.toLowerCase();
+        const hay = `${item.requestNo} ${item.requesterName} ${REQUEST_TYPE_LABELS[item.type]} ${summary.title} ${item.attachmentFileName ?? ""}`.toLowerCase();
         return hay.includes(q);
       }
       return true;
     });
   }, [requests, search, typeFilter, statusFilter]);
 
-  function handleCreateRequest(data: {
+  async function handleCreateRequest(data: {
     type: RequestType;
     payload: RequestPayload;
     attachmentFileName: string | null;
     attachmentSizeBytes: number | null;
   }) {
-    const nextNum = String(requests.length + 1).padStart(4, "0");
-    const requestNo = `REQ/2026/${nextNum}`;
-    const newItem: HrRequestItem = {
-      id: `req-mock-${Date.now()}`,
-      requestNo,
-      type: data.type,
-      requesterId: actor.id,
-      requesterNik: actor.nik,
-      requesterName: actor.fullName,
-      departmentId: actor.departmentId,
-      departmentName: "Departemen Aktif",
-      currentLeadName: "Supervisor Gudang",
-      status: "waiting_lead",
-      submittedAt: "2026-12-25T10:00:00.000Z",
-      leadWarningAt: "2026-12-26T10:00:00.000Z",
-      leadDeadlineAt: "2026-12-27T10:00:00.000Z",
-      isNearDeadline: false,
-      escalatedFromLead: false,
-      escalatedAt: null,
-      payload: data.payload,
-      attachmentFileName: data.attachmentFileName,
-      attachmentSizeBytes: data.attachmentSizeBytes,
-      rejectReason: null,
-      approvalHistory: [
-        {
-          id: `hist-new-${Date.now()}`,
-          stepLevel: 1,
-          actorName: actor.fullName,
-          actorRoleLabel: "Pemohon",
-          action: "submit",
-          note: "Pengajuan baru dikirim ke antrean Atasan/Lead.",
-          createdAt: "2026-12-25T10:00:00.000Z",
-        },
-      ],
-      createdAt: "2026-12-25T10:00:00.000Z",
-      updatedAt: "2026-12-25T10:00:00.000Z",
-    };
+    setErrorBanner(null);
+    setFeedbackBanner(null);
 
-    // TODO: connect to Server Action
-    setRequests((prev) => [newItem, ...prev]);
+    const result = await createHrRequestAction({
+      payload: data.payload,
+      saveAsDraft: false,
+    });
+
+    if (!result.ok) {
+      setErrorBanner(result.error);
+      return;
+    }
+
     setTab("mine");
     setFeedbackBanner(
-      `Pengajuan ${requestNo} (${REQUEST_TYPE_LABELS[data.type]}) berhasil dikirim ke tahap 1 Atasan (mode simulasi UI).`,
+      `Pengajuan ${result.data.requestNo} (${REQUEST_TYPE_LABELS[data.type]}) berhasil dikirim.`,
     );
+    router.refresh();
   }
 
-  function handleCancelRequest(requestId: string) {
-    // TODO: connect to Server Action
-    setRequests((prev) =>
-      prev.map((item) =>
-        item.id === requestId ? { ...item, status: "cancelled" } : item,
-      ),
+  async function handleCancelRequest(requestId: string) {
+    setErrorBanner(null);
+    setFeedbackBanner(null);
+
+    const result = await cancelHrRequestAction({ requestId });
+    if (!result.ok) {
+      setErrorBanner(result.error);
+      return;
+    }
+
+    setSelectedRequest(null);
+    setFeedbackBanner(
+      `Pengajuan ${result.data.requestNo} telah dibatalkan.`,
     );
-    setFeedbackBanner("Pengajuan telah dibatalkan.");
+    router.refresh();
   }
 
   return (
@@ -225,7 +219,9 @@ export function RequestsWorkspace({
       {/* Header */}
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
         <div>
-          <p className="label-micro text-slate-600">Layanan Mandiri HR</p>
+          <p className="label-micro text-slate-600">
+            Layanan Mandiri HR · {actor.fullName}
+          </p>
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-slate-900">
             Pengajuan HR
           </h1>
@@ -240,6 +236,31 @@ export function RequestsWorkspace({
           <span>Buat Pengajuan</span>
         </Button>
       </header>
+
+      {/* Error Banner */}
+      {errorBanner ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-[3px] border-red-300 border-l-red-700 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          <div className="flex items-center gap-2">
+            <WarningCircle
+              size={18}
+              weight="regular"
+              aria-hidden="true"
+              className="shrink-0 text-red-700"
+            />
+            <span>{errorBanner}</span>
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setErrorBanner(null)}
+          >
+            Tutup
+          </Button>
+        </div>
+      ) : null}
 
       {/* Feedback Banner */}
       {feedbackBanner ? (
@@ -271,12 +292,12 @@ export function RequestsWorkspace({
         <Card className="border-l-[3px] border-l-teal-700">
           <CardBody>
             <p className="label-micro text-slate-600">
-              Sisa Kuota Cuti ({MOCK_LEAVE_BALANCE.year})
+              Sisa Kuota Cuti ({leaveBalance.year})
             </p>
             <p className="mt-1.5 font-mono text-3xl font-bold tabular-nums text-teal-700">
-              {MOCK_LEAVE_BALANCE.remainingDays}
+              {leaveBalance.remainingDays}
               <span className="ml-1.5 text-sm font-semibold text-slate-600">
-                / {MOCK_LEAVE_BALANCE.quotaDays} hari
+                / {leaveBalance.quotaDays} hari
               </span>
             </p>
           </CardBody>
@@ -286,7 +307,7 @@ export function RequestsWorkspace({
           <CardBody>
             <p className="label-micro text-slate-600">Cuti Terpakai</p>
             <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-slate-900">
-              {MOCK_LEAVE_BALANCE.usedDays}
+              {leaveBalance.usedDays}
               <span className="ml-1.5 text-sm font-semibold text-slate-600">
                 hari
               </span>
@@ -299,7 +320,7 @@ export function RequestsWorkspace({
           <CardBody>
             <p className="label-micro text-slate-600">Menunggu Approval</p>
             <p className="mt-1.5 font-mono text-2xl font-bold tabular-nums text-amber-800">
-              {MOCK_LEAVE_BALANCE.pendingDays}
+              {leaveBalance.pendingDays}
               <span className="ml-1.5 text-sm font-semibold text-slate-600">
                 hari
               </span>
@@ -369,7 +390,7 @@ export function RequestsWorkspace({
                 id="requests-search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari REQ/2026 atau jenis..."
+                placeholder="Cari CUTI / IZIN / SPL / ABS..."
                 className="pl-10"
               />
             </div>
@@ -545,7 +566,7 @@ export function RequestsWorkspace({
       <CreateRequestModal
         open={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
-        leaveBalance={MOCK_LEAVE_BALANCE}
+        leaveBalance={leaveBalance}
         onSubmitRequest={handleCreateRequest}
       />
 
