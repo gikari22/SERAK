@@ -304,10 +304,6 @@ export function AssetsWorkspace({
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-slate-900">
             Aset & Peminjaman
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Katalog aset ERP, anti double-borrow, kalkulasi denda dinamis, dan
-            bukti cetak PDF A4 (<span className="font-mono">PINJ/YYYY/XXXX</span>).
-          </p>
         </div>
 
         {canManageAssets ? (

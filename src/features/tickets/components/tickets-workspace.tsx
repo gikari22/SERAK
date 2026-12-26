@@ -218,10 +218,6 @@ export function TicketsWorkspace({
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-slate-900">
             Tiket Antar Divisi
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Pantau pelaporan problem (<span className="font-mono">TKT/YYYY/XXXX</span>),
-            prioritas SLA, penugasan PIC, diskusi thread, dan referensi ERP.
-          </p>
         </div>
 
         <Button onClick={() => setIsCreateOpen(true)}>

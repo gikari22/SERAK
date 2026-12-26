@@ -225,10 +225,6 @@ export function RequestsWorkspace({
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-slate-900">
             Pengajuan HR
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Cuti, izin, lembur (SPL), dan koreksi absen dengan approval 2 lapis
-            Atasan → HR.
-          </p>
         </div>
 
         <Button onClick={() => setIsCreateOpen(true)}>

@@ -238,10 +238,6 @@ export function ApprovalsWorkspace({
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-slate-900">
             Inbox Approval
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Antrean terpadu Atasan/Lead → HR lengkap dengan peringatan SLA &
-            eskalasi otomatis.
-          </p>
         </div>
 
         <Button
