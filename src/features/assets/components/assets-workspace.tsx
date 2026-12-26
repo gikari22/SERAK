@@ -602,8 +602,11 @@ export function AssetsWorkspace({
               header: "Status",
               render: (item) => {
                 const displayStatus = getCatalogDisplayStatus(item);
+                const loan = activeLoanByAssetId.get(item.id);
+                const borrowerName =
+                  item.currentBorrowerName ?? loan?.borrowerName ?? null;
+
                 if (displayStatus === "terlambat") {
-                  const loan = activeLoanByAssetId.get(item.id);
                   const preview = loan
                     ? calculateLoanFinePreview({
                         dateDue: loan.dateDue,
@@ -615,6 +618,14 @@ export function AssetsWorkspace({
                   return (
                     <div className="space-y-1">
                       <StatusBadge domain="loan" status="terlambat" />
+                      {borrowerName ? (
+                        <p className="text-xs text-slate-600">
+                          Oleh{" "}
+                          <span className="font-medium text-slate-800">
+                            {borrowerName}
+                          </span>
+                        </p>
+                      ) : null}
                       {preview ? (
                         <p className="font-mono text-[11px] font-semibold tabular-nums text-red-700">
                           +{preview.rawOverdueDays} hari ·{" "}
@@ -624,7 +635,20 @@ export function AssetsWorkspace({
                     </div>
                   );
                 }
-                return <StatusBadge domain="asset" status={displayStatus} />;
+
+                return (
+                  <div className="space-y-1">
+                    <StatusBadge domain="asset" status={displayStatus} />
+                    {item.status === "dipinjam" && borrowerName ? (
+                      <p className="text-xs text-slate-600">
+                        Oleh{" "}
+                        <span className="font-medium text-slate-800">
+                          {borrowerName}
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+                );
               },
             },
             {
@@ -681,9 +705,18 @@ export function AssetsWorkspace({
           renderMobileCard={(item) => {
             const displayStatus = getCatalogDisplayStatus(item);
             const activeLoan = activeLoanByAssetId.get(item.id);
+            const borrowerName =
+              item.currentBorrowerName ?? activeLoan?.borrowerName ?? null;
             const cat = categoryMap.get(item.categoryId);
             const rate =
               cat?.dailyFineOverride ?? globalPolicy.defaultDailyFine;
+
+            const showBorrowBtn = item.status === "tersedia";
+            const showReturnBtn = Boolean(
+              activeLoan &&
+                (canManageAssets || activeLoan.employeeId === actor.id),
+            );
+            const hasActions = showBorrowBtn || showReturnBtn || canManageAssets;
 
             return (
               <div
@@ -713,59 +746,55 @@ export function AssetsWorkspace({
                     {item.conditionNote}
                   </p>
                 ) : null}
-                {activeLoan ? (
+                {item.status === "dipinjam" && borrowerName ? (
                   <p className="mt-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">
-                    Dipinjam oleh <strong>{activeLoan.borrowerName}</strong>{" "}
-                    (jatuh tempo{" "}
-                    <span className="font-mono tabular-nums">
-                      {formatDateWib(activeLoan.dateDue)}
-                    </span>
-                    )
+                    Dipinjam oleh <strong>{borrowerName}</strong>
                   </p>
                 ) : null}
-                <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                  {item.status === "tersedia" ? (
-                    <Button
-                      size="sm"
-                      fullWidth={!canManageAssets}
-                      className="flex-1"
-                      onClick={() => {
-                        setBorrowTarget(item);
-                        setIsBorrowModalOpen(true);
-                      }}
-                    >
-                      Pinjam Aset
-                    </Button>
-                  ) : null}
-                  {activeLoan &&
-                  (canManageAssets || activeLoan.employeeId === actor.id) ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="flex-1"
-                      onClick={() => setReturnTarget(activeLoan)}
-                    >
-                      Kembalikan
-                    </Button>
-                  ) : null}
-                  {canManageAssets ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        setEditingAsset(item);
-                        setIsAssetModalOpen(true);
-                      }}
-                    >
-                      <PencilSimple
-                        size={16}
-                        weight="regular"
-                        aria-hidden="true"
-                      />
-                      <span>Edit</span>
-                    </Button>
-                  ) : null}
-                </div>
+                {hasActions ? (
+                  <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                    {showBorrowBtn ? (
+                      <Button
+                        size="sm"
+                        fullWidth={!canManageAssets}
+                        className="flex-1"
+                        onClick={() => {
+                          setBorrowTarget(item);
+                          setIsBorrowModalOpen(true);
+                        }}
+                      >
+                        Pinjam Aset
+                      </Button>
+                    ) : null}
+                    {showReturnBtn && activeLoan ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="flex-1"
+                        onClick={() => setReturnTarget(activeLoan)}
+                      >
+                        Kembalikan
+                      </Button>
+                    ) : null}
+                    {canManageAssets ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          setEditingAsset(item);
+                          setIsAssetModalOpen(true);
+                        }}
+                      >
+                        <PencilSimple
+                          size={16}
+                          weight="regular"
+                          aria-hidden="true"
+                        />
+                        <span>Edit</span>
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
               </div>
             );
           }}

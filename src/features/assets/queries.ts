@@ -1,4 +1,4 @@
-import { asc, desc, eq } from "drizzle-orm";
+import { asc, desc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { assetCategories, assetLoans, assets } from "@/db/schema/assets";
@@ -37,21 +37,35 @@ export async function listAssetCategories(): Promise<AssetCategoryRecord[]> {
 
 export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
   const db = getDb();
-  const rows = await db
-    .select({
-      id: assets.id,
-      code: assets.code,
-      name: assets.name,
-      categoryId: assets.categoryId,
-      categoryName: assetCategories.name,
-      status: assets.status,
-      conditionNote: assets.conditionNote,
-      createdAt: assets.createdAt,
-      updatedAt: assets.updatedAt,
-    })
-    .from(assets)
-    .leftJoin(assetCategories, eq(assets.categoryId, assetCategories.id))
-    .orderBy(asc(assets.code));
+  const [rows, activeLoans] = await Promise.all([
+    db
+      .select({
+        id: assets.id,
+        code: assets.code,
+        name: assets.name,
+        categoryId: assets.categoryId,
+        categoryName: assetCategories.name,
+        status: assets.status,
+        conditionNote: assets.conditionNote,
+        createdAt: assets.createdAt,
+        updatedAt: assets.updatedAt,
+      })
+      .from(assets)
+      .leftJoin(assetCategories, eq(assets.categoryId, assetCategories.id))
+      .orderBy(asc(assets.code)),
+    db
+      .select({
+        assetId: assetLoans.assetId,
+        borrowerName: employees.fullName,
+      })
+      .from(assetLoans)
+      .innerJoin(employees, eq(assetLoans.employeeId, employees.id))
+      .where(inArray(assetLoans.status, ["dipinjam", "terlambat"])),
+  ]);
+
+  const activeBorrowerByAssetId = new Map(
+    activeLoans.map((loan) => [loan.assetId, loan.borrowerName]),
+  );
 
   return rows.map((row) => ({
     id: row.id,
@@ -61,6 +75,10 @@ export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
     categoryName: row.categoryName ?? "Tanpa Kategori",
     status: row.status,
     conditionNote: row.conditionNote,
+    currentBorrowerName:
+      row.status === "dipinjam"
+        ? (activeBorrowerByAssetId.get(row.id) ?? null)
+        : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }));

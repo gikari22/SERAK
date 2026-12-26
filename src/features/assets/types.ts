@@ -42,6 +42,7 @@ export interface AssetCatalogItem {
   categoryName: string;
   status: AssetStatus;
   conditionNote: string | null;
+  currentBorrowerName?: string | null;
   createdAt: string;
   updatedAt: string;
 }
