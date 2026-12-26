@@ -23,6 +23,8 @@ import {
   NotificationPanel,
   useNotificationsCenter,
 } from "@/features/notifications/components/notification-center";
+import type { NotificationFeedItem } from "@/shared/lib/notifications";
+
 
 interface NavItem {
   href: string;
@@ -128,17 +130,22 @@ export interface PortalShellProps {
   logoutSlot: ReactNode;
   mobileLogoutSlot: ReactNode;
   children: ReactNode;
+  initialNotifications?: NotificationFeedItem[];
 }
 
 export function PortalShell({
   employee,
   unreadNotificationCount,
+  initialNotifications = [],
   logoutSlot,
   mobileLogoutSlot,
   children,
 }: PortalShellProps) {
   const pathname = usePathname();
-  const notif = useNotificationsCenter(unreadNotificationCount);
+  const notif = useNotificationsCenter(
+  unreadNotificationCount,
+  initialNotifications,
+);
 
   const sidebarItems = SIDEBAR_NAV_ITEMS.filter((item) =>
     item.roles.includes(employee.role),
