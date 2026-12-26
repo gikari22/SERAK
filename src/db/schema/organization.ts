@@ -12,6 +12,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "@/db/schema/auth";
 import {
+  employmentContractTypeEnum,
   employmentStatusEnum,
   rehireStatusEnum,
   userRoleEnum,
@@ -50,6 +51,9 @@ export const employees = pgTable("employees", {
   }),
   role: userRoleEnum("role").notNull().default("employee"),
   status: employmentStatusEnum("status").notNull().default("active"),
+  contractType: employmentContractTypeEnum("contract_type")
+    .notNull()
+    .default("pkwt"),
   mustChangePassword: boolean("must_change_password").notNull().default(true),
   rehireEligible: rehireStatusEnum("rehire_eligible"),
   currentJoinDate: date("current_join_date").notNull(),

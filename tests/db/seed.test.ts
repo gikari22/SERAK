@@ -3,7 +3,7 @@ import { buildSeedPayload } from "@/db/seed";
 import { ValidationError } from "@/shared/lib/errors";
 
 describe("db/seed", () => {
-  it("builds complete initial seed payload across departments, settings, approval rules, and 4 starter roles", () => {
+  it("builds complete initial seed payload across departments, settings, approval rules, and 20 seeded accounts", () => {
     const payload = buildSeedPayload({
       initialPassword: "SerakInit2026",
       currentYear: 2026,
@@ -14,6 +14,7 @@ describe("db/seed", () => {
       "HRGA",
       "WH",
       "OPS",
+      "FIN",
     ]);
 
     expect(payload.systemSettings).toEqual(
@@ -35,6 +36,9 @@ describe("db/seed", () => {
             medium: 48,
             low: 120,
           },
+        }),
+        expect.objectContaining({
+          key: "hr_compensation_policy",
         }),
       ]),
     );
@@ -62,12 +66,18 @@ describe("db/seed", () => {
       },
     ]);
 
-    expect(payload.accounts.map((a) => `${a.nik}:${a.role}`)).toEqual([
-      "ADM001:admin",
-      "HRG001:hr_ga",
-      "SPV001:lead",
-      "KRY001:employee",
-    ]);
+    expect(payload.accounts).toHaveLength(20);
+    expect(payload.accounts.map((a) => `${a.nik}:${a.role}`)).toEqual(
+      expect.arrayContaining([
+        "ADM001:admin",
+        "HRG001:hr_ga",
+        "SPV001:lead",
+        "KRY001:employee",
+      ]),
+    );
+
+    const contractTypes = new Set(payload.accounts.map((a) => a.contractType));
+    expect(contractTypes).toEqual(new Set(["harian_lepas", "pkwt", "pkwtt"]));
 
     const warehouseEmployee = payload.accounts.find((a) => a.nik === "KRY001");
     expect(warehouseEmployee?.email).toBeNull();

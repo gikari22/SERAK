@@ -17,13 +17,17 @@ import {
 import {
   DEFAULT_APPROVAL_RULES,
   DEFAULT_ASSET_LOAN_POLICY,
+  DEFAULT_HR_COMPENSATION_POLICY,
   DEFAULT_TICKET_SLA_HOURS,
   SEED_ACCOUNTS,
   SEED_DEPARTMENTS,
+  SEED_SAMPLE_EMPLOYEES,
   SYSTEM_SETTING_KEYS,
+  type EmploymentContractType,
 } from "@/shared/constants/defaults";
 import { logAudit } from "@/shared/lib/audit";
 import { toInternalAuthEmail } from "@/shared/lib/auth";
+import { calculateAnnualLeaveEntitlement } from "@/shared/lib/hr-rules";
 import { hashPassword, validatePasswordPolicy } from "@/shared/lib/password";
 
 const DEFAULT_SEED_PASSWORD = "SerakInit2026!";
@@ -42,6 +46,8 @@ export interface SeedAccountPayload {
   displayUsername: string;
   departmentCode: string;
   role: "employee" | "lead" | "hr_ga" | "admin";
+  contractType: EmploymentContractType;
+  joinDate: string;
   jobTitle: string;
   managerNik: string | null;
   mustChangePassword: true;
@@ -97,9 +103,15 @@ export function buildSeedPayload(
         valueJson: { ...DEFAULT_TICKET_SLA_HOURS },
         description: "Target SLA penyelesaian tiket antar divisi (dalam jam).",
       },
+      {
+        key: SYSTEM_SETTING_KEYS.HR_COMPENSATION_POLICY,
+        valueJson: { ...DEFAULT_HR_COMPENSATION_POLICY },
+        description:
+          "Kebijakan HR Indonesia: syarat masa kerja cuti tahunan, tarif lembur per jam per jenis kontrak, dan aturan THR.",
+      },
     ],
     approvalRules: DEFAULT_APPROVAL_RULES,
-    accounts: SEED_ACCOUNTS.map((item) => ({
+    accounts: [...SEED_ACCOUNTS, ...SEED_SAMPLE_EMPLOYEES].map((item) => ({
       nik: item.nik,
       fullName: item.fullName,
       email: item.email,
@@ -108,6 +120,8 @@ export function buildSeedPayload(
       displayUsername: item.nik,
       departmentCode: item.departmentCode,
       role: item.role,
+      contractType: item.contractType,
+      joinDate: item.joinDate,
       jobTitle: item.jobTitle,
       managerNik: item.managerNik,
       mustChangePassword: true,
@@ -119,6 +133,7 @@ export async function runSeed(dbClient?: DbClient): Promise<SeedSummary> {
   const db = dbClient ?? getDb();
   const payload = buildSeedPayload();
   const passwordHash = await hashPassword(payload.initialPassword);
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   const summary: SeedSummary = {
     departmentsInserted: 0,
@@ -172,7 +187,7 @@ export async function runSeed(dbClient?: DbClient): Promise<SeedSummary> {
       summary.approvalRulesInserted += inserted.length;
     }
 
-    // 4. Seed starter accounts (ADM001, HRG001, SPV001, KRY001)
+    // 4. Seed starter + sample accounts (idempotent)
     const employeeIdByNik = new Map<string, string>();
     const existingEmployees = await tx
       .select({ id: employees.id, nik: employees.nik })
@@ -224,8 +239,9 @@ export async function runSeed(dbClient?: DbClient): Promise<SeedSummary> {
           managerId,
           role: starter.role,
           status: "active",
+          contractType: starter.contractType,
           mustChangePassword: true,
-          currentJoinDate: payload.joinDate,
+          currentJoinDate: starter.joinDate,
         })
         .returning({ id: employees.id });
 
@@ -243,9 +259,16 @@ export async function runSeed(dbClient?: DbClient): Promise<SeedSummary> {
           periodNo: 1,
           departmentId,
           jobTitle: starter.jobTitle,
-          joinDate: payload.joinDate,
+          joinDate: starter.joinDate,
         })
         .onConflictDoNothing();
+
+      const leaveEntitlement = calculateAnnualLeaveEntitlement(
+        starter.contractType,
+        starter.joinDate,
+        todayIso,
+        DEFAULT_HR_COMPENSATION_POLICY,
+      );
 
       await tx
         .insert(leaveBalances)
@@ -253,7 +276,7 @@ export async function runSeed(dbClient?: DbClient): Promise<SeedSummary> {
           employeeId: createdEmployee.id,
           year: payload.currentYear,
           leaveType: "tahunan",
-          quotaDays: "12.00",
+          quotaDays: leaveEntitlement.quotaDays.toFixed(2),
           usedDays: "0.00",
         })
         .onConflictDoNothing();

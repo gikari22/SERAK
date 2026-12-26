@@ -14,6 +14,12 @@ export const employmentStatusEnum = pgEnum("employment_status", [
   "terminated",
 ]);
 
+export const employmentContractTypeEnum = pgEnum("employment_contract_type", [
+  "harian_lepas",
+  "pkwt",
+  "pkwtt",
+]);
+
 export const rehireStatusEnum = pgEnum("rehire_status", [
   "eligible",
   "review",

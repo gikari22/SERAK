@@ -29,6 +29,13 @@
       "when": 1798272189101,
       "tag": "0003_add_asset_loan_returned_at",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798282673400,
+      "tag": "0004_add_employee_contract_type",
+      "breakpoints": true
     }
   ]
 }

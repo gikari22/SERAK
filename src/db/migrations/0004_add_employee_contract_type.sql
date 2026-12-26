@@ -1,0 +1,2 @@
+CREATE TYPE "public"."employment_contract_type" AS ENUM('harian_lepas', 'pkwt', 'pkwtt');--> statement-breakpoint
+ALTER TABLE "employees" ADD COLUMN "contract_type" "employment_contract_type" DEFAULT 'pkwt' NOT NULL;
