@@ -14,6 +14,12 @@ import {
   SYSTEM_SETTING_KEYS,
   type HrCompensationPolicySetting,
 } from "@/shared/constants/defaults";
+import {
+  getDemoHrRequests,
+  getDemoLeaveBalance,
+  getDemoTeamLeaveCalendar,
+  isDemoMode,
+} from "@/shared/lib/demo";
 import { calculateAnnualLeaveEntitlement } from "@/shared/lib/hr-rules";
 import type {
   HrRequestItem,
@@ -38,9 +44,17 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export async function getHrCompensationPolicy(
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<HrCompensationPolicySetting> {
-  const [row] = await executor
+  if (isDemoMode() && !executor) {
+    return {
+      ...DEFAULT_HR_COMPENSATION_POLICY,
+      byContractType: { ...DEFAULT_HR_COMPENSATION_POLICY.byContractType },
+    };
+  }
+
+  const db = executor ?? getDb();
+  const [row] = await db
     .select({ valueJson: systemSettings.valueJson })
     .from(systemSettings)
     .where(eq(systemSettings.key, SYSTEM_SETTING_KEYS.HR_COMPENSATION_POLICY))
@@ -64,9 +78,14 @@ export async function getHrCompensationPolicy(
 export async function getMyLeaveBalance(
   employeeId: string,
   year: number = new Date().getUTCFullYear(),
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<LeaveBalanceSummary> {
-  const [emp] = await executor
+  if (isDemoMode() && !executor) {
+    return getDemoLeaveBalance(employeeId, year);
+  }
+
+  const db = executor ?? getDb();
+  const [emp] = await db
     .select({
       contractType: employees.contractType,
       currentJoinDate: employees.currentJoinDate,
@@ -75,7 +94,7 @@ export async function getMyLeaveBalance(
     .where(eq(employees.id, employeeId))
     .limit(1);
 
-  const [balanceRow] = await executor
+  const [balanceRow] = await db
     .select({
       quotaDays: leaveBalances.quotaDays,
       usedDays: leaveBalances.usedDays,
@@ -94,7 +113,7 @@ export async function getMyLeaveBalance(
   const usedDays = balanceRow ? Number(balanceRow.usedDays) : 0;
 
   if (!balanceRow && emp) {
-    const policy = await getHrCompensationPolicy(executor);
+    const policy = await getHrCompensationPolicy(db);
     const todayIso = new Date().toISOString().slice(0, 10);
     const entitlement = calculateAnnualLeaveEntitlement(
       emp.contractType,
@@ -106,7 +125,7 @@ export async function getMyLeaveBalance(
   }
 
   // Hitung hari cuti tahunan yang sedang pending approval di tahun berjalan
-  const pendingRows = await executor
+  const pendingRows = await db
     .select({ payload: requests.payload })
     .from(requests)
     .where(
@@ -143,8 +162,13 @@ export async function getMyLeaveBalance(
 
 export async function listHrRequests(
   actor: RequestActor,
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<HrRequestItem[]> {
+  if (isDemoMode() && !executor) {
+    return getDemoHrRequests(actor);
+  }
+
+  const db = executor ?? getDb();
   const requesterEmp = alias(employees, "requester_emp");
   const leadEmp = alias(employees, "lead_emp");
 
@@ -158,7 +182,7 @@ export async function listHrRequests(
           )
         : undefined;
 
-  const rows = await executor
+  const rows = await db
     .select({
       id: requests.id,
       requestNo: requests.requestNo,
@@ -192,7 +216,7 @@ export async function listHrRequests(
   const approvalsByRequestId = new Map<string, RequestApprovalRecord[]>();
 
   if (requestIds.length > 0) {
-    const approvalRows = await executor
+    const approvalRows = await db
       .select({
         id: requestApprovals.id,
         requestId: requestApprovals.requestId,
@@ -263,14 +287,19 @@ export async function listHrRequests(
 
 export async function listTeamLeaveCalendar(
   actor: RequestActor,
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<TeamLeaveCalendarItem[]> {
+  if (isDemoMode() && !executor) {
+    return getDemoTeamLeaveCalendar(actor);
+  }
+
+  const db = executor ?? getDb();
   const deptFilter =
     actor.role === "admin" || actor.role === "hr_ga"
       ? undefined
       : eq(requests.departmentId, actor.departmentId);
 
-  const rows = await executor
+  const rows = await db
     .select({
       id: requests.id,
       employeeNik: employees.nik,

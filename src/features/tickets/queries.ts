@@ -13,6 +13,12 @@ import {
   SYSTEM_SETTING_KEYS,
   type TicketSlaHoursSetting,
 } from "@/shared/constants/defaults";
+import {
+  getDemoTicketAssigneeOptions,
+  getDemoTicketDepartmentOptions,
+  getDemoTickets,
+  isDemoMode,
+} from "@/shared/lib/demo";
 import type {
   TicketAssigneeOption,
   TicketCommentItem,
@@ -27,9 +33,14 @@ export interface TicketActor {
 }
 
 export async function getTicketSlaHours(
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<TicketSlaHoursSetting> {
-  const [row] = await executor
+  if (isDemoMode() && !executor) {
+    return { ...DEFAULT_TICKET_SLA_HOURS };
+  }
+
+  const db = executor ?? getDb();
+  const [row] = await db
     .select({ valueJson: systemSettings.valueJson })
     .from(systemSettings)
     .where(eq(systemSettings.key, SYSTEM_SETTING_KEYS.TICKET_SLA_HOURS))
@@ -47,8 +58,13 @@ export async function getTicketSlaHours(
 
 export async function listTickets(
   actor: TicketActor,
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<TicketItem[]> {
+  if (isDemoMode() && !executor) {
+    return getDemoTickets(actor);
+  }
+
+  const db = executor ?? getDb();
   const reporterEmp = alias(employees, "ticket_reporter");
   const assigneeEmp = alias(employees, "ticket_assignee");
   const sourceDept = alias(departments, "ticket_source_dept");
@@ -71,7 +87,7 @@ export async function listTickets(
             eq(tickets.targetDepartmentId, actor.departmentId),
           );
 
-  const rows = await executor
+  const rows = await db
     .select({
       id: tickets.id,
       ticketNo: tickets.ticketNo,
@@ -111,7 +127,7 @@ export async function listTickets(
   const commentsByTicketId = new Map<string, TicketCommentItem[]>();
 
   if (ticketIds.length > 0) {
-    const commentRows = await executor
+    const commentRows = await db
       .select({
         id: ticketComments.id,
         ticketId: ticketComments.ticketId,
@@ -183,9 +199,14 @@ export async function listTickets(
 }
 
 export async function listTicketDepartmentOptions(
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<TicketDepartmentOption[]> {
-  return executor
+  if (isDemoMode() && !executor) {
+    return getDemoTicketDepartmentOptions();
+  }
+
+  const db = executor ?? getDb();
+  return db
     .select({
       id: departments.id,
       code: departments.code,
@@ -197,9 +218,14 @@ export async function listTicketDepartmentOptions(
 }
 
 export async function listTicketAssigneeOptions(
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<TicketAssigneeOption[]> {
-  return executor
+  if (isDemoMode() && !executor) {
+    return getDemoTicketAssigneeOptions();
+  }
+
+  const db = executor ?? getDb();
+  return db
     .select({
       id: employees.id,
       nik: employees.nik,

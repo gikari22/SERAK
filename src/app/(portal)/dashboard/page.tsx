@@ -16,6 +16,7 @@ import {
   employees,
   leaveBalances,
 } from "@/db/schema";
+import { getDemoDashboardData, isDemoMode } from "@/shared/lib/demo";
 import { formatDateWib, ROLE_LABELS } from "@/shared/lib/format";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
 import {
@@ -30,62 +31,84 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const actor = await requireActiveEmployee();
-  const db = getDb();
   const currentYear = new Date().getUTCFullYear();
   const todayIso = new Date().toISOString().slice(0, 10);
 
-  const [departmentRow] = await db
-    .select({ name: departments.name, code: departments.code })
-    .from(departments)
-    .where(eq(departments.id, actor.departmentId))
-    .limit(1);
+  let departmentRow: { name: string; code: string } | null = null;
+  let managerRow: { fullName: string; nik: string } | null = null;
+  let leaveBalanceRow: { quotaDays: string; usedDays: string } | null = null;
+  let activeAnnouncements: Array<{
+    id: string;
+    title: string;
+    content: string;
+    startDate: string;
+    endDate: string;
+  }> = [];
 
-  const managerRow = actor.managerId
-    ? (
-        await db
-          .select({ fullName: employees.fullName, nik: employees.nik })
-          .from(employees)
-          .where(eq(employees.id, actor.managerId))
-          .limit(1)
-      )[0] ?? null
-    : null;
+  if (isDemoMode()) {
+    const demoData = getDemoDashboardData(actor);
+    departmentRow = demoData.departmentRow;
+    managerRow = demoData.managerRow;
+    leaveBalanceRow = demoData.leaveBalanceRow;
+    activeAnnouncements = demoData.activeAnnouncements;
+  } else {
+    const db = getDb();
 
-  const [leaveBalanceRow] = await db
-    .select({
-      quotaDays: leaveBalances.quotaDays,
-      usedDays: leaveBalances.usedDays,
-    })
-    .from(leaveBalances)
-    .where(
-      and(
-        eq(leaveBalances.employeeId, actor.id),
-        eq(leaveBalances.year, currentYear),
-        eq(leaveBalances.leaveType, "tahunan"),
-      ),
-    )
-    .limit(1);
+    const [dept] = await db
+      .select({ name: departments.name, code: departments.code })
+      .from(departments)
+      .where(eq(departments.id, actor.departmentId))
+      .limit(1);
+    departmentRow = dept ?? null;
 
-  const activeAnnouncements = await db
-    .select({
-      id: announcements.id,
-      title: announcements.title,
-      content: announcements.content,
-      startDate: announcements.startDate,
-      endDate: announcements.endDate,
-    })
-    .from(announcements)
-    .where(
-      and(
-        lte(announcements.startDate, todayIso),
-        gte(announcements.endDate, todayIso),
-        or(
-          isNull(announcements.targetDepartmentId),
-          eq(announcements.targetDepartmentId, actor.departmentId),
+    managerRow = actor.managerId
+      ? (
+          await db
+            .select({ fullName: employees.fullName, nik: employees.nik })
+            .from(employees)
+            .where(eq(employees.id, actor.managerId))
+            .limit(1)
+        )[0] ?? null
+      : null;
+
+    const [balance] = await db
+      .select({
+        quotaDays: leaveBalances.quotaDays,
+        usedDays: leaveBalances.usedDays,
+      })
+      .from(leaveBalances)
+      .where(
+        and(
+          eq(leaveBalances.employeeId, actor.id),
+          eq(leaveBalances.year, currentYear),
+          eq(leaveBalances.leaveType, "tahunan"),
         ),
-      ),
-    )
-    .orderBy(desc(announcements.startDate))
-    .limit(5);
+      )
+      .limit(1);
+    leaveBalanceRow = balance ?? null;
+
+    activeAnnouncements = await db
+      .select({
+        id: announcements.id,
+        title: announcements.title,
+        content: announcements.content,
+        startDate: announcements.startDate,
+        endDate: announcements.endDate,
+      })
+      .from(announcements)
+      .where(
+        and(
+          lte(announcements.startDate, todayIso),
+          gte(announcements.endDate, todayIso),
+          or(
+            isNull(announcements.targetDepartmentId),
+            eq(announcements.targetDepartmentId, actor.departmentId),
+          ),
+        ),
+      )
+      .orderBy(desc(announcements.startDate))
+      .limit(5);
+  }
 
   const remainingLeave = leaveBalanceRow
     ? Math.max(

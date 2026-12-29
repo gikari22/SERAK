@@ -31,6 +31,14 @@ export function ChangePasswordForm() {
         title="Gagal mengganti password"
         errors={summaryErrors}
       />
+      {state.message ? (
+        <div
+          role="status"
+          className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+        >
+          {state.message}
+        </div>
+      ) : null}
 
       <FormField
         id="currentPassword"

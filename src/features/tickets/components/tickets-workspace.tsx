@@ -161,7 +161,8 @@ export function TicketsWorkspace({
     }
 
     setFeedbackBanner(
-      `Tiket baru ${result.data.ticketNo} berhasil dibuat (target SLA ${slaHours[payload.priority]} jam).`,
+      result.message ??
+        `Tiket baru ${result.data.ticketNo} berhasil dibuat (target SLA ${slaHours[payload.priority]} jam).`,
     );
     router.refresh();
   }
@@ -182,7 +183,7 @@ export function TicketsWorkspace({
     }
 
     setFeedbackBanner(
-      `Tiket ${result.data.ticketNo} berhasil diperbarui.`,
+      result.message ?? `Tiket ${result.data.ticketNo} berhasil diperbarui.`,
     );
     router.refresh();
   }
@@ -202,6 +203,10 @@ export function TicketsWorkspace({
     if (!result.ok) {
       setErrorBanner(result.error);
       return;
+    }
+
+    if (result.message) {
+      setFeedbackBanner(result.message);
     }
 
     router.refresh();

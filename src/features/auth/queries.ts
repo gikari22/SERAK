@@ -1,11 +1,15 @@
 import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { account, employees, user } from "@/db/schema";
+import { isDemoMode } from "@/shared/lib/demo";
 import type { AuthAccountCandidate } from "@/features/auth/service";
 
 export async function findAuthAccountByIdentifier(
   rawIdentifier: string,
 ): Promise<AuthAccountCandidate | null> {
+  if (isDemoMode()) {
+    return null;
+  }
   const identifier = rawIdentifier.trim().toLowerCase();
   if (!identifier) {
     return null;
@@ -56,6 +60,9 @@ export async function findAuthAccountByIdentifier(
 export async function getCredentialPasswordHash(
   authUserId: string,
 ): Promise<string | null> {
+  if (isDemoMode()) {
+    return null;
+  }
   const [row] = await getDb()
     .select({ password: account.password })
     .from(account)

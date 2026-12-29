@@ -5,8 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { m } from "motion/react";
 import {
+  ArrowsLeftRight,
   CalendarBlank,
   CheckSquareOffset,
+  Flask,
   GearSix,
   House,
   Package,
@@ -14,11 +16,13 @@ import {
   UsersThree,
 } from "@phosphor-icons/react/ssr";
 import type { UserRole } from "@/shared/constants/roles";
+import { DEMO_BANNER_TEXT, isDemoMode } from "@/shared/lib/demo";
 import { ROLE_LABELS } from "@/shared/lib/format";
 import type { NotificationFeedItem } from "@/shared/lib/notifications";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
 import { NAV_INDICATOR_TRANSITION } from "@/shared/ui/motion-presets";
 import { PageTransition } from "@/shared/ui/motion-provider";
+import { logoutAction } from "@/features/auth/actions";
 import {
   NotificationBellButton,
   NotificationPanel,
@@ -153,6 +157,7 @@ export function PortalShell({
   children,
 }: PortalShellProps) {
   const pathname = usePathname();
+  const demoActive = isDemoMode();
   const notif = useNotificationsCenter(
     unreadNotificationCount,
     initialNotifications,
@@ -260,6 +265,37 @@ export function PortalShell({
 
       {/* Main Content Wrapper */}
       <div className="lg:pl-60">
+        {demoActive ? (
+          <div
+            role="region"
+            aria-label="Informasi Mode Demo"
+            className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-950 lg:px-8"
+          >
+            <p className="flex items-center gap-2 font-medium">
+              <Flask
+                size={15}
+                weight="fill"
+                aria-hidden="true"
+                className="shrink-0 text-amber-700"
+              />
+              <span>{DEMO_BANNER_TEXT}</span>
+            </p>
+            <form action={logoutAction}>
+              <button
+                type="submit"
+                className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md border border-amber-400 bg-white px-2.5 py-1 text-xs font-semibold text-amber-950 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+              >
+                <ArrowsLeftRight
+                  size={14}
+                  weight="regular"
+                  aria-hidden="true"
+                />
+                <span>Ganti Role / Keluar</span>
+              </button>
+            </form>
+          </div>
+        ) : null}
+
         {/* Desktop Topbar */}
         <header className="sticky top-0 z-30 hidden h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white px-8 lg:flex">
           <p className="font-heading text-lg font-bold tracking-tight text-slate-900">

@@ -192,7 +192,8 @@ export function RequestsWorkspace({
 
     setTab("mine");
     setFeedbackBanner(
-      `Pengajuan ${result.data.requestNo} (${REQUEST_TYPE_LABELS[data.type]}) berhasil dikirim.`,
+      result.message ??
+        `Pengajuan ${result.data.requestNo} (${REQUEST_TYPE_LABELS[data.type]}) berhasil dikirim.`,
     );
     router.refresh();
   }
@@ -209,7 +210,8 @@ export function RequestsWorkspace({
 
     setSelectedRequest(null);
     setFeedbackBanner(
-      `Pengajuan ${result.data.requestNo} telah dibatalkan.`,
+      result.message ??
+        `Pengajuan ${result.data.requestNo} telah dibatalkan.`,
     );
     router.refresh();
   }

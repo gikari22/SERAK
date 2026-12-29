@@ -1,6 +1,7 @@
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/db";
 import { notifications } from "@/db/schema";
+import { getDemoNotifications, isDemoMode } from "@/shared/lib/demo";
 
 export interface CreateNotificationInput {
   employeeId: string;
@@ -22,9 +23,13 @@ export interface NotificationFeedItem {
 
 export async function createNotification(
   input: CreateNotificationInput,
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ) {
-  await executor.insert(notifications).values({
+  if (isDemoMode() && !executor) {
+    return;
+  }
+  const db = executor ?? getDb();
+  await db.insert(notifications).values({
     employeeId: input.employeeId,
     type: input.type,
     title: input.title,
@@ -37,9 +42,14 @@ export async function createNotification(
 export async function listRecentNotifications(
   employeeId: string,
   limit = 20,
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<NotificationFeedItem[]> {
-  const rows = await executor
+  if (isDemoMode() && !executor) {
+    return getDemoNotifications(employeeId, limit);
+  }
+
+  const db = executor ?? getDb();
+  const rows = await db
     .select({
       id: notifications.id,
       type: notifications.type,
@@ -68,9 +78,13 @@ export async function listRecentNotifications(
 export async function markNotificationRead(
   employeeId: string,
   notificationId: string,
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ) {
-  await executor
+  if (isDemoMode() && !executor) {
+    return;
+  }
+  const db = executor ?? getDb();
+  await db
     .update(notifications)
     .set({ isRead: true, readAt: new Date() })
     .where(
@@ -83,9 +97,13 @@ export async function markNotificationRead(
 
 export async function markAllNotificationsRead(
   employeeId: string,
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ) {
-  await executor
+  if (isDemoMode() && !executor) {
+    return;
+  }
+  const db = executor ?? getDb();
+  await db
     .update(notifications)
     .set({ isRead: true, readAt: new Date() })
     .where(

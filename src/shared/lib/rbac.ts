@@ -1,5 +1,8 @@
 import { eq } from "drizzle-orm";
-import { headers as nextHeaders } from "next/headers";
+import {
+  cookies as nextCookies,
+  headers as nextHeaders,
+} from "next/headers";
 import { getDb, type DbOrTx } from "@/db";
 import { employees, session as sessionTable } from "@/db/schema";
 import {
@@ -10,6 +13,13 @@ import {
   type UserRole,
 } from "@/shared/constants/roles";
 import { getAuth } from "@/shared/lib/auth";
+import {
+  DEMO_ROLE_COOKIE,
+  getDemoSession,
+  isDemoMode,
+  parseDemoRole,
+  parseDemoRoleFromCookieHeader,
+} from "@/shared/lib/demo";
 import { AuthError, ForbiddenError } from "@/shared/lib/errors";
 
 export interface EmployeeAuthRecord {
@@ -48,12 +58,42 @@ export async function revokeEmployeeSessions(
   authUserId: string,
   executor?: DbOrTx,
 ): Promise<number> {
+  if (isDemoMode() && !executor) {
+    return 0;
+  }
   const dbOrTx = executor ?? getDb();
   const deleted = await dbOrTx
     .delete(sessionTable)
     .where(eq(sessionTable.userId, authUserId))
     .returning({ id: sessionTable.id });
   return deleted.length;
+}
+
+async function resolveDemoRoleFromRequest(
+  explicitHeaders?: Headers,
+): Promise<UserRole | null> {
+  if (explicitHeaders) {
+    return parseDemoRoleFromCookieHeader(explicitHeaders.get("cookie"));
+  }
+
+  try {
+    const cookieStore = await nextCookies();
+    const fromStore = parseDemoRole(
+      cookieStore.get(DEMO_ROLE_COOKIE)?.value ?? null,
+    );
+    if (fromStore) {
+      return fromStore;
+    }
+  } catch {
+    // Fallback ke pembacaan header cookie bila dipanggil di luar konteks cookie store
+  }
+
+  try {
+    const reqHeaders = await nextHeaders();
+    return parseDemoRoleFromCookieHeader(reqHeaders.get("cookie"));
+  } catch {
+    return null;
+  }
 }
 
 function createDefaultRbacDeps(): RbacDeps {
@@ -91,6 +131,27 @@ function createDefaultRbacDeps(): RbacDeps {
 export async function requireActiveEmployee(
   options: RequireActiveEmployeeOptions = {},
 ): Promise<ActiveEmployeeSession> {
+  if (isDemoMode() && !options.deps) {
+    const demoRole = await resolveDemoRoleFromRequest(options.headers);
+    if (!demoRole) {
+      throw new AuthError(
+        "UNAUTHENTICATED",
+        401,
+        "Sesi demo tidak ditemukan, silakan pilih akun pada panel Masuk 1-Klik",
+      );
+    }
+
+    const demoEmployee = getDemoSession(demoRole);
+    if (options.roles && !options.roles.includes(demoEmployee.role)) {
+      throw new ForbiddenError(
+        "FORBIDDEN",
+        "Anda tidak memiliki izin untuk mengakses resource ini",
+      );
+    }
+
+    return demoEmployee;
+  }
+
   const requestHeaders = options.headers ?? (await nextHeaders());
   const deps = options.deps ?? createDefaultRbacDeps();
 

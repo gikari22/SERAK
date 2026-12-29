@@ -1,9 +1,23 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { AppError } from "@/shared/lib/errors";
+import {
+  DEMO_EMPLOYEES,
+  DEMO_SIMULATED_ACTION_MESSAGE,
+  isDemoMode,
+} from "@/shared/lib/demo";
+import { AppError, ValidationError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
 import {
+  createEmployeeSchema,
+  offboardingSchema,
+  rehireSchema,
+  resetPasswordSchema,
+  updateEmployeeSchema,
+} from "@/features/employees/schemas";
+import {
+  assertCanManageEmployeeRole,
+  assertNotSelfLockout,
   changeEmployeeLifecycleStatus,
   commitMasterCsvImport,
   createEmployee,
@@ -11,6 +25,7 @@ import {
   reactivateOrRehireEmployee,
   resetEmployeePassword,
   updateEmployee,
+  validateRehireEligibility,
 } from "@/features/employees/service";
 import type {
   CsvPreviewResult,
@@ -32,12 +47,51 @@ function mapActionError(error: unknown, fallback: string): EmployeeActionState {
   return { error: fallback };
 }
 
+function demoSimulatedEmployeeSuccess(): EmployeeActionState {
+  return {
+    ok: true,
+    message: DEMO_SIMULATED_ACTION_MESSAGE,
+    success: DEMO_SIMULATED_ACTION_MESSAGE,
+  };
+}
+
+function getOptionalFormString(
+  formData: FormData,
+  key: string,
+): string | undefined {
+  const value = formData.get(key);
+  return typeof value === "string" ? value : undefined;
+}
+
 export async function createEmployeeAction(
   _prevState: EmployeeActionState,
   formData: FormData,
 ): Promise<EmployeeActionState> {
   try {
     const actor = await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
+    if (isDemoMode()) {
+      const parsed = createEmployeeSchema.safeParse({
+        nik: getOptionalFormString(formData, "nik"),
+        erpEmployeeId: getOptionalFormString(formData, "erpEmployeeId"),
+        fullName: getOptionalFormString(formData, "fullName"),
+        email: getOptionalFormString(formData, "email"),
+        phone: getOptionalFormString(formData, "phone"),
+        departmentId: getOptionalFormString(formData, "departmentId"),
+        managerId: getOptionalFormString(formData, "managerId"),
+        role: getOptionalFormString(formData, "role"),
+        jobTitle: getOptionalFormString(formData, "jobTitle"),
+        currentJoinDate: getOptionalFormString(formData, "currentJoinDate"),
+        initialPassword: getOptionalFormString(formData, "initialPassword"),
+      });
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues[0]?.message ?? "Data karyawan tidak valid",
+        );
+      }
+      assertCanManageEmployeeRole(actor, parsed.data.role);
+      return demoSimulatedEmployeeSuccess();
+    }
+
     await createEmployee(actor, {
       nik: formData.get("nik"),
       erpEmployeeId: formData.get("erpEmployeeId"),
@@ -65,6 +119,33 @@ export async function updateEmployeeAction(
 ): Promise<EmployeeActionState> {
   try {
     const actor = await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
+    if (isDemoMode()) {
+      const parsed = updateEmployeeSchema.safeParse({
+        erpEmployeeId: getOptionalFormString(formData, "erpEmployeeId"),
+        fullName: getOptionalFormString(formData, "fullName"),
+        email: getOptionalFormString(formData, "email"),
+        phone: getOptionalFormString(formData, "phone"),
+        departmentId: getOptionalFormString(formData, "departmentId"),
+        managerId: getOptionalFormString(formData, "managerId"),
+        role: getOptionalFormString(formData, "role"),
+        hrNotes: getOptionalFormString(formData, "hrNotes"),
+      });
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues[0]?.message ??
+            "Data perubahan karyawan tidak valid",
+        );
+      }
+      if (parsed.data.managerId === employeeId) {
+        throw new ValidationError(
+          "Karyawan tidak boleh menjadi atasannya sendiri",
+        );
+      }
+      const existing = DEMO_EMPLOYEES.find((e) => e.id === employeeId);
+      assertCanManageEmployeeRole(actor, parsed.data.role, existing?.role);
+      return demoSimulatedEmployeeSuccess();
+    }
+
     await updateEmployee(actor, employeeId, {
       erpEmployeeId: formData.get("erpEmployeeId"),
       fullName: formData.get("fullName"),
@@ -90,9 +171,25 @@ export async function resetEmployeePasswordAction(
 ): Promise<EmployeeActionState> {
   try {
     const actor = await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
-    await resetEmployeePassword(actor, employeeId, {
+    const rawPayload = {
       newTemporaryPassword: formData.get("newTemporaryPassword"),
-    });
+    };
+
+    if (isDemoMode()) {
+      const parsed = resetPasswordSchema.safeParse(rawPayload);
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues[0]?.message ?? "Password sementara tidak valid",
+        );
+      }
+      const existing = DEMO_EMPLOYEES.find((e) => e.id === employeeId);
+      if (existing) {
+        assertCanManageEmployeeRole(actor, existing.role, existing.role);
+      }
+      return demoSimulatedEmployeeSuccess();
+    }
+
+    await resetEmployeePassword(actor, employeeId, rawPayload);
     revalidatePath(`/hr/employees/${employeeId}`);
     return {
       success:
@@ -110,11 +207,41 @@ export async function changeEmployeeStatusAction(
 ): Promise<EmployeeActionState> {
   try {
     const actor = await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
+    if (isDemoMode()) {
+      assertNotSelfLockout(actor, employeeId);
+      const parsed = offboardingSchema.safeParse({
+        targetStatus: getOptionalFormString(formData, "targetStatus"),
+        exitDate: String(formData.get("exitDate") ?? "").trim() || null,
+        exitReason: getOptionalFormString(formData, "exitReason"),
+        rehireEligible:
+          String(formData.get("rehireEligible") ?? "").trim() || null,
+        hrNotes: getOptionalFormString(formData, "hrNotes"),
+        autoCancelPendingRequests:
+          formData.get("autoCancelPendingRequests") === "on",
+        reassignToEmployeeId: getOptionalFormString(
+          formData,
+          "reassignToEmployeeId",
+        ),
+      });
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues[0]?.message ??
+            "Data perubahan status tidak valid",
+        );
+      }
+      const existing = DEMO_EMPLOYEES.find((e) => e.id === employeeId);
+      if (existing) {
+        assertCanManageEmployeeRole(actor, existing.role, existing.role);
+      }
+      return demoSimulatedEmployeeSuccess();
+    }
+
     await changeEmployeeLifecycleStatus(actor, employeeId, {
       targetStatus: formData.get("targetStatus"),
       exitDate: String(formData.get("exitDate") ?? "").trim() || null,
       exitReason: formData.get("exitReason"),
-      rehireEligible: String(formData.get("rehireEligible") ?? "").trim() || null,
+      rehireEligible:
+        String(formData.get("rehireEligible") ?? "").trim() || null,
       hrNotes: formData.get("hrNotes"),
       autoCancelPendingRequests:
         formData.get("autoCancelPendingRequests") === "on",
@@ -137,7 +264,40 @@ export async function reactivateOrRehireAction(
 ): Promise<EmployeeActionState> {
   try {
     const actor = await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
-    const tempPassword = String(formData.get("newTemporaryPassword") ?? "").trim();
+    const tempPassword = String(
+      formData.get("newTemporaryPassword") ?? "",
+    ).trim();
+
+    if (isDemoMode()) {
+      const parsed = rehireSchema.safeParse({
+        departmentId: getOptionalFormString(formData, "departmentId"),
+        jobTitle: getOptionalFormString(formData, "jobTitle"),
+        joinDate: getOptionalFormString(formData, "joinDate"),
+        newTemporaryPassword: tempPassword || undefined,
+        overrideNotEligibleNote: getOptionalFormString(
+          formData,
+          "overrideNotEligibleNote",
+        ),
+      });
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues[0]?.message ??
+            "Data aktivasi kembali tidak valid",
+        );
+      }
+      const existing = DEMO_EMPLOYEES.find((e) => e.id === employeeId);
+      if (existing) {
+        assertCanManageEmployeeRole(actor, existing.role, existing.role);
+        if (existing.status === "resigned" || existing.status === "terminated") {
+          validateRehireEligibility(
+            existing.rehireEligible,
+            parsed.data.overrideNotEligibleNote,
+          );
+        }
+      }
+      return demoSimulatedEmployeeSuccess();
+    }
+
     await reactivateOrRehireEmployee(actor, employeeId, {
       departmentId: formData.get("departmentId"),
       jobTitle: formData.get("jobTitle"),
@@ -158,10 +318,20 @@ export async function reactivateOrRehireAction(
 export async function previewCsvImportAction(
   kind: "departments" | "employees",
   csvText: string,
-): Promise<{ ok: true; preview: CsvPreviewResult } | { ok: false; error: string }> {
+): Promise<
+  | { ok: true; message?: string; preview: CsvPreviewResult }
+  | { ok: false; error: string }
+> {
   try {
     await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
     const preview = await previewMasterCsvImport(kind, csvText);
+    if (isDemoMode()) {
+      return {
+        ok: true,
+        message: DEMO_SIMULATED_ACTION_MESSAGE,
+        preview,
+      };
+    }
     return { ok: true, preview };
   } catch (error) {
     const msg =
@@ -180,6 +350,21 @@ export async function commitCsvImportAction(
 ): Promise<EmployeeActionState> {
   try {
     const actor = await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
+    if (isDemoMode()) {
+      const preview = await previewMasterCsvImport(kind, csvText);
+      if (preview.totalRows === 0) {
+        throw new ValidationError(
+          "File CSV kosong atau tidak memiliki baris data",
+        );
+      }
+      if (preview.errors.length > 0) {
+        throw new ValidationError(
+          `Import dibatalkan: ditemukan ${preview.errors.length} baris bermasalah. Perbaiki dulu sesuai laporan preview.`,
+        );
+      }
+      return demoSimulatedEmployeeSuccess();
+    }
+
     const result = await commitMasterCsvImport(actor, kind, csvText);
     revalidatePath("/hr/employees");
     return {

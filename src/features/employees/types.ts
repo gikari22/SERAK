@@ -98,6 +98,8 @@ export interface CsvPreviewResult {
 }
 
 export interface EmployeeActionState {
+  ok?: boolean;
+  message?: string;
   success?: string;
   error?: string;
   fieldErrors?: Record<string, string>;

@@ -9,6 +9,11 @@ import {
   type AssetLoanPolicySetting,
   type TicketSlaHoursSetting,
 } from "@/shared/constants/defaults";
+import {
+  getDemoApprovalRules,
+  getDemoSettingsAssetCategories,
+  isDemoMode,
+} from "@/shared/lib/demo";
 import type {
   AdminSettingsBundle,
   ApprovalRuleRecord,
@@ -16,6 +21,9 @@ import type {
 } from "@/features/settings/types";
 
 export async function getGlobalAssetLoanPolicy(): Promise<AssetLoanPolicySetting> {
+  if (isDemoMode()) {
+    return { ...DEFAULT_ASSET_LOAN_POLICY };
+  }
   const [row] = await getDb()
     .select({ valueJson: systemSettings.valueJson })
     .from(systemSettings)
@@ -33,6 +41,9 @@ export async function getGlobalAssetLoanPolicy(): Promise<AssetLoanPolicySetting
 }
 
 export async function getTicketSlaSettings(): Promise<TicketSlaHoursSetting> {
+  if (isDemoMode()) {
+    return { ...DEFAULT_TICKET_SLA_HOURS };
+  }
   const [row] = await getDb()
     .select({ valueJson: systemSettings.valueJson })
     .from(systemSettings)
@@ -50,6 +61,9 @@ export async function getTicketSlaSettings(): Promise<TicketSlaHoursSetting> {
 }
 
 export async function listAssetCategories(): Promise<AssetCategoryRecord[]> {
+  if (isDemoMode()) {
+    return getDemoSettingsAssetCategories();
+  }
   const rows = await getDb()
     .select({
       id: assetCategories.id,
@@ -69,6 +83,9 @@ export async function listAssetCategories(): Promise<AssetCategoryRecord[]> {
 }
 
 export async function listApprovalRules(): Promise<ApprovalRuleRecord[]> {
+  if (isDemoMode()) {
+    return getDemoApprovalRules();
+  }
   const rows = await getDb()
     .select({
       id: approvalRules.id,

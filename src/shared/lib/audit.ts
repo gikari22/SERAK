@@ -1,5 +1,6 @@
 import { getDb, type DbOrTx } from "@/db";
 import { auditLogs } from "@/db/schema";
+import { isDemoMode } from "@/shared/lib/demo";
 import { ValidationError } from "@/shared/lib/errors";
 
 export interface AuditLogInput {
@@ -64,6 +65,10 @@ export async function logAudit(
   }
   if (!entityType) {
     throw new ValidationError("Field entityType pada log audit wajib diisi");
+  }
+
+  if (isDemoMode() && !executor) {
+    return;
   }
 
   const dbOrTx = executor ?? getDb();

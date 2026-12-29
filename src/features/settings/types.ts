@@ -47,6 +47,8 @@ export interface AdminSettingsBundle {
 }
 
 export interface SettingsActionState {
+  ok?: boolean;
+  message?: string;
   success?: string;
   error?: string;
   fieldErrors?: Record<string, string>;

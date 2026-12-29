@@ -1,12 +1,23 @@
 "use server";
 
-import { headers as nextHeaders } from "next/headers";
+import {
+  cookies as nextCookies,
+  headers as nextHeaders,
+} from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/shared/lib/auth";
 import { logAudit } from "@/shared/lib/audit";
+import {
+  DEMO_ROLE_COOKIE,
+  DEMO_SIMULATED_ACTION_MESSAGE,
+  getDemoCookieOptions,
+  isDemoMode,
+  parseDemoRole,
+} from "@/shared/lib/demo";
 import { AppError } from "@/shared/lib/errors";
 import { requireActiveEmployee, revokeEmployeeSessions } from "@/shared/lib/rbac";
 import { findAuthAccountByIdentifier } from "@/features/auth/queries";
+import { changePasswordSchema, loginSchema } from "@/features/auth/schemas";
 import {
   changeEmployeePassword,
   loginWithNikOrEmail,
@@ -20,12 +31,50 @@ function extractRequestMeta(requestHeaders: Headers) {
   return { ipAddress, userAgent };
 }
 
+export async function demoLoginAction(formData: FormData): Promise<void> {
+  if (!isDemoMode()) {
+    redirect("/login");
+  }
+
+  const role = parseDemoRole(String(formData.get("role") ?? ""));
+  if (!role) {
+    redirect("/login");
+  }
+
+  const cookieStore = await nextCookies();
+  cookieStore.set(DEMO_ROLE_COOKIE, role, getDemoCookieOptions());
+  redirect("/dashboard");
+}
+
 export async function loginAction(
   _prevState: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
   const identifier = String(formData.get("identifier") ?? "");
   const password = String(formData.get("password") ?? "");
+
+  if (isDemoMode()) {
+    const parsed = loginSchema.safeParse({ identifier, password });
+    if (!parsed.success) {
+      const fieldErrors: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? "identifier");
+        if (!fieldErrors[key]) {
+          fieldErrors[key] = issue.message;
+        }
+      }
+      return {
+        error: "Mohon lengkapi NIK/email dan password Anda",
+        fieldErrors,
+      };
+    }
+
+    return {
+      error:
+        "[Mode Demo] Login password dinonaktifkan agar tidak menggunakan database. Silakan pilih akun pada panel Mode Demo — Masuk 1-Klik di atas.",
+    };
+  }
+
   const requestHeaders = await nextHeaders();
   const meta = extractRequestMeta(requestHeaders);
 
@@ -79,6 +128,41 @@ export async function changePasswordAction(
   _prevState: AuthFormState,
   formData: FormData,
 ): Promise<AuthFormState> {
+  if (isDemoMode()) {
+    try {
+      await requireActiveEmployee({ allowMustChangePassword: true });
+      const parsed = changePasswordSchema.safeParse({
+        currentPassword: String(formData.get("currentPassword") ?? ""),
+        newPassword: String(formData.get("newPassword") ?? ""),
+        confirmPassword: String(formData.get("confirmPassword") ?? ""),
+      });
+
+      if (!parsed.success) {
+        const fieldErrors: Record<string, string> = {};
+        for (const issue of parsed.error.issues) {
+          const key = String(issue.path[0] ?? "newPassword");
+          if (!fieldErrors[key]) {
+            fieldErrors[key] = issue.message;
+          }
+        }
+        return {
+          error: "Mohon periksa kembali isian password Anda",
+          fieldErrors,
+        };
+      }
+
+      return {
+        ok: true,
+        message: DEMO_SIMULATED_ACTION_MESSAGE,
+      };
+    } catch (error) {
+      if (error instanceof AppError) {
+        return { error: error.message };
+      }
+      return { error: "Gagal mengganti password. Silakan coba lagi." };
+    }
+  }
+
   const requestHeaders = await nextHeaders();
   const meta = extractRequestMeta(requestHeaders);
   let shouldRedirect = false;
@@ -125,6 +209,12 @@ export async function changePasswordAction(
 }
 
 export async function logoutAction(): Promise<void> {
+  if (isDemoMode()) {
+    const cookieStore = await nextCookies();
+    cookieStore.delete(DEMO_ROLE_COOKIE);
+    redirect("/login");
+  }
+
   const requestHeaders = await nextHeaders();
   const meta = extractRequestMeta(requestHeaders);
 

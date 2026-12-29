@@ -3,6 +3,12 @@ import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { assetCategories, assetLoans, assets } from "@/db/schema/assets";
 import { departments, employees } from "@/db/schema/organization";
+import {
+  getDemoAssetCatalog,
+  getDemoAssetCategories,
+  getDemoAssetLoans,
+  isDemoMode,
+} from "@/shared/lib/demo";
 import type {
   AssetCatalogItem,
   AssetCategoryRecord,
@@ -14,6 +20,9 @@ function toNumberOrNull(value: string | null): number | null {
 }
 
 export async function listAssetCategories(): Promise<AssetCategoryRecord[]> {
+  if (isDemoMode()) {
+    return getDemoAssetCategories();
+  }
   const db = getDb();
   const rows = await db
     .select({
@@ -36,6 +45,9 @@ export async function listAssetCategories(): Promise<AssetCategoryRecord[]> {
 }
 
 export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
+  if (isDemoMode()) {
+    return getDemoAssetCatalog();
+  }
   const db = getDb();
   const [rows, activeLoans] = await Promise.all([
     db
@@ -87,6 +99,9 @@ export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
 export async function listAssetLoans(options?: {
   employeeId?: string;
 }): Promise<AssetLoanRecord[]> {
+  if (isDemoMode()) {
+    return getDemoAssetLoans(options);
+  }
   const db = getDb();
   const confirmer = alias(employees, "confirmer");
   const returner = alias(employees, "returner");

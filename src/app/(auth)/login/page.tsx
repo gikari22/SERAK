@@ -1,11 +1,14 @@
 import { redirect } from "next/navigation";
+import { isDemoMode } from "@/shared/lib/demo";
 import { AuthError, ForbiddenError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { DemoLoginPanel } from "@/features/auth/components/demo-login-panel";
 import { LoginForm } from "@/features/auth/components/login-form";
 
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
+  const demoActive = isDemoMode();
   let destination: string | null = null;
 
   try {
@@ -33,6 +36,7 @@ export default async function LoginPage() {
           Gunakan NIK karyawan atau email kantor Anda.
         </p>
       </div>
+      {demoActive ? <DemoLoginPanel /> : null}
       <LoginForm />
       <p className="border-t border-slate-200 pt-4 text-center text-xs text-slate-500">
         Lupa password? Hubungi tim HR / Admin untuk reset akun.

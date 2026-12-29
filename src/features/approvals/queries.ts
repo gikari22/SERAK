@@ -8,6 +8,13 @@ import {
   requestApprovals,
   requests,
 } from "@/db/schema";
+import {
+  getDemoApprovalDepartments,
+  getDemoApprovalQueue,
+  getDemoApproverDelegations,
+  getDemoDelegateCandidates,
+  isDemoMode,
+} from "@/shared/lib/demo";
 import { formatDateWib } from "@/shared/lib/format";
 import {
   ATTENDANCE_ISSUE_LABELS,
@@ -70,8 +77,13 @@ function summarizeRequestPayload(payload: RequestPayload): {
 
 export async function listApprovalQueue(
   actor: ApprovalActor,
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<ApprovalQueueItem[]> {
+  if (isDemoMode() && !executor) {
+    return getDemoApprovalQueue(actor);
+  }
+
+  const db = executor ?? getDb();
   const requesterEmp = alias(employees, "requester_emp");
   const leadEmp = alias(employees, "lead_emp");
 
@@ -91,7 +103,7 @@ export async function listApprovalQueue(
         )
       : inArray(requests.status, visibleStatuses);
 
-  const rows = await executor
+  const rows = await db
     .select({
       id: requests.id,
       requestNo: requests.requestNo,
@@ -127,7 +139,7 @@ export async function listApprovalQueue(
   >();
 
   if (requestIds.length > 0) {
-    const decisionRows = await executor
+    const decisionRows = await db
       .select({
         requestId: requestApprovals.requestId,
         action: requestApprovals.action,
@@ -199,8 +211,13 @@ export async function listApprovalQueue(
 
 export async function listApproverDelegations(
   actor: ApprovalActor,
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<ApproverDelegationRecord[]> {
+  if (isDemoMode() && !executor) {
+    return getDemoApproverDelegations(actor);
+  }
+
+  const db = executor ?? getDb();
   const leadEmp = alias(employees, "del_lead_emp");
   const delegateEmp = alias(employees, "del_target_emp");
 
@@ -209,7 +226,7 @@ export async function listApproverDelegations(
       ? eq(approverDelegations.leadId, actor.id)
       : undefined;
 
-  const rows = await executor
+  const rows = await db
     .select({
       id: approverDelegations.id,
       leadId: approverDelegations.leadId,
@@ -250,9 +267,14 @@ export async function listApproverDelegations(
 
 export async function listDelegateCandidates(
   actorId: string,
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<DelegateCandidate[]> {
-  const rows = await executor
+  if (isDemoMode() && !executor) {
+    return getDemoDelegateCandidates(actorId);
+  }
+
+  const db = executor ?? getDb();
+  const rows = await db
     .select({
       id: employees.id,
       nik: employees.nik,
@@ -283,9 +305,14 @@ export async function listDelegateCandidates(
 }
 
 export async function listApprovalDepartments(
-  executor: DbOrTx = getDb(),
+  executor?: DbOrTx,
 ): Promise<Array<{ code: string; name: string }>> {
-  return executor
+  if (isDemoMode() && !executor) {
+    return getDemoApprovalDepartments();
+  }
+
+  const db = executor ?? getDb();
+  return db
     .select({ code: departments.code, name: departments.name })
     .from(departments)
     .where(eq(departments.isActive, true))

@@ -1,6 +1,7 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as schema from "@/db/schema";
+import { isDemoMode } from "@/shared/lib/demo";
 import { getDbEnv } from "@/shared/lib/env";
 
 export type DbClient = NodePgDatabase<typeof schema>;
@@ -20,6 +21,12 @@ function shouldUseSsl(connectionString: string): boolean {
 }
 
 export function getDb(): DbClient {
+  if (isDemoMode()) {
+    throw new Error(
+      "Koneksi PostgreSQL diblokir saat DEMO_MODE=true (0 kuota DB).",
+    );
+  }
+
   if (dbInstance) {
     return dbInstance;
   }

@@ -9,6 +9,14 @@ import {
   requests,
   tickets,
 } from "@/db/schema";
+import {
+  getDemoActiveApproverCandidates,
+  getDemoActiveDepartments,
+  getDemoEmployeeDetail,
+  getDemoEmployees,
+  getDemoOffboardingWorkload,
+  isDemoMode,
+} from "@/shared/lib/demo";
 import type {
   ApproverOption,
   DepartmentOption,
@@ -19,6 +27,9 @@ import type {
 } from "@/features/employees/types";
 
 export async function listActiveDepartments(): Promise<DepartmentOption[]> {
+  if (isDemoMode()) {
+    return getDemoActiveDepartments();
+  }
   return getDb()
     .select({
       id: departments.id,
@@ -33,6 +44,9 @@ export async function listActiveDepartments(): Promise<DepartmentOption[]> {
 export async function listActiveApproverCandidates(
   excludeEmployeeId?: string,
 ): Promise<ApproverOption[]> {
+  if (isDemoMode()) {
+    return getDemoActiveApproverCandidates(excludeEmployeeId);
+  }
   const conditions = [eq(employees.status, "active")];
   if (excludeEmployeeId) {
     conditions.push(ne(employees.id, excludeEmployeeId));
@@ -55,6 +69,9 @@ export async function listActiveApproverCandidates(
 export async function listEmployees(
   filters: EmployeeFilterInput = {},
 ): Promise<EmployeeListItem[]> {
+  if (isDemoMode()) {
+    return getDemoEmployees(filters);
+  }
   const managers = alias(employees, "managers");
   const conditions = [];
 
@@ -112,6 +129,9 @@ export async function listEmployees(
 export async function getOffboardingWorkloadSummary(
   employeeId: string,
 ): Promise<OffboardingWorkloadSummary> {
+  if (isDemoMode()) {
+    return getDemoOffboardingWorkload(employeeId);
+  }
   const db = getDb();
 
   const [
@@ -180,6 +200,9 @@ export async function getOffboardingWorkloadSummary(
 export async function getEmployeeDetailWithHistory(
   employeeId: string,
 ): Promise<EmployeeDetailBundle | null> {
+  if (isDemoMode()) {
+    return getDemoEmployeeDetail(employeeId);
+  }
   const db = getDb();
   const managers = alias(employees, "managers");
 

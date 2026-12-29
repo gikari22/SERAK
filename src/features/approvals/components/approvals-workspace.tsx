@@ -169,9 +169,10 @@ export function ApprovalsWorkspace({
     }
 
     setFeedbackBanner(
-      result.data.status === "pending_hr"
-        ? `${result.data.requestNo} disetujui tahap 1 dan diteruskan ke antrean HR.`
-        : `${result.data.requestNo} disetujui final.`,
+      result.message ??
+        (result.data.status === "pending_hr"
+          ? `${result.data.requestNo} disetujui tahap 1 dan diteruskan ke antrean HR.`
+          : `${result.data.requestNo} disetujui final.`),
     );
     router.refresh();
   }
@@ -188,7 +189,8 @@ export function ApprovalsWorkspace({
 
     setRejectTarget(null);
     setFeedbackBanner(
-      `${result.data.requestNo} ditolak dengan alasan tercatat.`,
+      result.message ??
+        `${result.data.requestNo} ditolak dengan alasan tercatat.`,
     );
     router.refresh();
   }
@@ -208,7 +210,8 @@ export function ApprovalsWorkspace({
     }
 
     setFeedbackBanner(
-      `Delegasi approver kepada ${result.data.delegateName} (${result.data.delegateNik}) aktif sampai ${formatDateWib(payload.endDate)}.`,
+      result.message ??
+        `Delegasi approver kepada ${result.data.delegateName} (${result.data.delegateNik}) aktif sampai ${formatDateWib(payload.endDate)}.`,
     );
     router.refresh();
   }
@@ -223,7 +226,9 @@ export function ApprovalsWorkspace({
       return;
     }
 
-    setFeedbackBanner("Delegasi approver sementara telah diakhiri.");
+    setFeedbackBanner(
+      result.message ?? "Delegasi approver sementara telah diakhiri.",
+    );
     router.refresh();
   }
 
