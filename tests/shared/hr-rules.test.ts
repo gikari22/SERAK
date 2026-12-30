@@ -5,6 +5,9 @@ import {
   calculateOvertimeCompensation,
   calculateTenureMonths,
   calculateThrEntitlement,
+  explainAnnualLeaveStatus,
+  getPayrollCutoffPeriod,
+  normalizeHrCompensationPolicy,
 } from "@/shared/lib/hr-rules";
 
 describe("shared/hr-rules", () => {
@@ -95,5 +98,130 @@ describe("shared/hr-rules", () => {
     expect(overTwelveMonthsHl.eligible).toBe(true);
     expect(overTwelveMonthsHl.status).toBe("full");
     expect(overTwelveMonthsHl.thrAmount).toBe(3500000);
+  });
+
+  it("normalizes HR policy with safe payrollCutoffDay fallback (30)", () => {
+    expect(DEFAULT_HR_COMPENSATION_POLICY.payrollCutoffDay).toBe(30);
+    const normalized = normalizeHrCompensationPolicy({
+      annualLeaveQuotaDays: 12,
+    });
+    expect(normalized.payrollCutoffDay).toBe(30);
+    expect(normalized.byContractType.pkwtt.overtimeHourlyRate).toBe(35000);
+  });
+
+  it("calculates payroll cutoff periods accurately for cutoffDay 20, 25, 30, 31 across leap/non-leap Feb and year boundary", () => {
+    // cutoffDay = 20
+    expect(
+      getPayrollCutoffPeriod({ year: 2026, month: 12, cutoffDay: 20 }),
+    ).toMatchObject({
+      startDate: "2026-11-21",
+      endDate: "2026-12-20",
+      label: "Desember 2026",
+    });
+
+    // cutoffDay = 25 (contoh prompt + lintas tahun Januari <-> Desember)
+    expect(
+      getPayrollCutoffPeriod({ year: 2026, month: 12, cutoffDay: 25 }),
+    ).toMatchObject({
+      startDate: "2026-11-26",
+      endDate: "2026-12-25",
+      label: "Desember 2026",
+    });
+    expect(
+      getPayrollCutoffPeriod({ year: 2026, month: 1, cutoffDay: 25 }),
+    ).toMatchObject({
+      startDate: "2025-12-26",
+      endDate: "2026-01-25",
+      label: "Januari 2026",
+    });
+
+    // cutoffDay = 30 di Februari non-kabisat (2026-02) & Maret lanjutannya tanpa overlap/invalid date
+    expect(
+      getPayrollCutoffPeriod({ year: 2026, month: 2, cutoffDay: 30 }),
+    ).toMatchObject({
+      startDate: "2026-01-31",
+      endDate: "2026-02-28",
+      label: "Februari 2026",
+    });
+    expect(
+      getPayrollCutoffPeriod({ year: 2026, month: 3, cutoffDay: 30 }),
+    ).toMatchObject({
+      startDate: "2026-03-01",
+      endDate: "2026-03-30",
+      label: "Maret 2026",
+    });
+
+    // cutoffDay = 30 di Februari kabisat (2024-02)
+    expect(
+      getPayrollCutoffPeriod({ year: 2024, month: 2, cutoffDay: 30 }),
+    ).toMatchObject({
+      startDate: "2024-01-31",
+      endDate: "2024-02-29",
+      label: "Februari 2024",
+    });
+
+    // cutoffDay = 31 (clamping penuh ke akhir setiap bulan + lintas tahun)
+    expect(
+      getPayrollCutoffPeriod({ year: 2026, month: 1, cutoffDay: 31 }),
+    ).toMatchObject({
+      startDate: "2026-01-01",
+      endDate: "2026-01-31",
+      label: "Januari 2026",
+    });
+    expect(
+      getPayrollCutoffPeriod({ year: 2026, month: 2, cutoffDay: 31 }),
+    ).toMatchObject({
+      startDate: "2026-02-01",
+      endDate: "2026-02-28",
+      label: "Februari 2026",
+    });
+    expect(
+      getPayrollCutoffPeriod({ year: 2024, month: 2, cutoffDay: 31 }),
+    ).toMatchObject({
+      startDate: "2024-02-01",
+      endDate: "2024-02-29",
+      label: "Februari 2024",
+    });
+  });
+
+  it("explains annual leave status for harian_lepas, pkwt < 12 months, and pkwtt >= 12 months", () => {
+    const hl = explainAnnualLeaveStatus({
+      contractType: "harian_lepas",
+      joinDateIso: "2024-01-01",
+      referenceDateIso: "2026-12-30",
+      entitledDays: 0,
+      usedDays: 0,
+    });
+    expect(hl.eligible).toBe(false);
+    expect(hl.eligibleFromIso).toBeNull();
+    expect(hl.resetDateIso).toBeNull();
+    expect(hl.reasonTitle.toLowerCase()).toContain("harian lepas");
+
+    const pkwtJunior = explainAnnualLeaveStatus({
+      contractType: "pkwt",
+      joinDateIso: "2026-04-01",
+      referenceDateIso: "2026-12-30",
+      entitledDays: 0,
+      usedDays: 0,
+    });
+    expect(pkwtJunior.eligible).toBe(false);
+    expect(pkwtJunior.eligibleFromIso).toBe("2027-04-01");
+    expect(pkwtJunior.resetDateIso).toBeNull();
+    expect(pkwtJunior.reasonTitle).toContain("8 bulan");
+    expect(pkwtJunior.reasonDetail).toContain("1 April 2027");
+
+    const pkwttSenior = explainAnnualLeaveStatus({
+      contractType: "pkwtt",
+      joinDateIso: "2024-06-01",
+      referenceDateIso: "2026-12-30",
+      entitledDays: 12,
+      usedDays: 2,
+    });
+    expect(pkwttSenior.eligible).toBe(true);
+    expect(pkwttSenior.eligibleFromIso).toBe("2025-06-01");
+    expect(pkwttSenior.resetDateIso).toBe("2027-01-01");
+    expect(pkwttSenior.reasonTitle).toContain("10 dari 12 hari");
+    expect(pkwttSenior.reasonDetail).toContain("31 Desember 2026");
+    expect(pkwttSenior.reasonDetail).toContain("1 Januari 2027");
   });
 });

@@ -9,6 +9,10 @@ import {
   Prohibit,
   UserCheck,
 } from "@phosphor-icons/react/ssr";
+import {
+  CONTRACT_TYPE_LABELS,
+  type EmploymentContractType,
+} from "@/shared/constants/defaults";
 import type { UserRole } from "@/shared/constants/roles";
 import { formatDateWib, formatRupiah, ROLE_LABELS } from "@/shared/lib/format";
 import {
@@ -29,6 +33,12 @@ import type {
   DepartmentOption,
   EmployeeDetailBundle,
 } from "@/features/employees/types";
+
+const CONTRACT_BADGE_STYLE: Record<EmploymentContractType, string> = {
+  harian_lepas: "border-amber-400 bg-amber-50 text-amber-900",
+  pkwt: "border-sky-400 bg-sky-50 text-sky-900",
+  pkwtt: "border-emerald-400 bg-emerald-50 text-emerald-900",
+};
 
 export function EmployeeDetailView({
   actorId,
@@ -69,6 +79,14 @@ export function EmployeeDetailView({
               {employee.fullName}
             </h1>
             <StatusBadge domain="employment" status={employee.status} />
+            <span
+              className={[
+                "inline-flex items-center whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-semibold leading-none",
+                CONTRACT_BADGE_STYLE[employee.contractType],
+              ].join(" ")}
+            >
+              {CONTRACT_TYPE_LABELS[employee.contractType]}
+            </span>
           </div>
           <p className="mt-1 font-mono text-sm text-slate-600">
             {employee.nik} · {ROLE_LABELS[employee.role]} ·{" "}
@@ -189,6 +207,12 @@ export function EmployeeDetailView({
               <dt className="text-slate-500">Atasan Langsung</dt>
               <dd className="mt-0.5 font-medium text-slate-900">
                 {employee.managerName ?? "Belum ditetapkan"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-slate-500">Jenis Kontrak</dt>
+              <dd className="mt-0.5 font-semibold text-slate-900">
+                {CONTRACT_TYPE_LABELS[employee.contractType]}
               </dd>
             </div>
             <div>

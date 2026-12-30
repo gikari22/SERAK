@@ -6,13 +6,17 @@ import {
   CalendarBlank,
   CheckCircle,
   Eye,
+  FileText,
+  Info,
   MagnifyingGlass,
   Paperclip,
   Plus,
   Users,
   WarningCircle,
 } from "@phosphor-icons/react/ssr";
+import type { HrCompensationPolicySetting } from "@/shared/constants/defaults";
 import { formatDateWib } from "@/shared/lib/format";
+import { explainAnnualLeaveStatus } from "@/shared/lib/hr-rules";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
 import {
   Button,
@@ -29,6 +33,7 @@ import {
   createHrRequestAction,
 } from "@/features/requests/actions";
 import { CreateRequestModal } from "@/features/requests/components/create-request-modal";
+import { MonthlyRecapPanel } from "@/features/requests/components/monthly-recap-panel";
 import { RequestDetailModal } from "@/features/requests/components/request-detail-modal";
 import { TeamCalendarPanel } from "@/features/requests/components/team-calendar-panel";
 import {
@@ -40,12 +45,13 @@ import {
 import type {
   HrRequestItem,
   LeaveBalanceSummary,
+  RequestActorProfile,
   RequestPayload,
   RequestStatus,
   RequestType,
 } from "@/features/requests/types";
 
-type RequestsTab = "mine" | "calendar";
+type RequestsTab = "mine" | "recap" | "calendar";
 
 const STATUS_CARD_ACCENT: Record<string, string> = {
   draft: "border-l-slate-400",
@@ -127,10 +133,14 @@ function ApprovalStepIndicator({ item }: { item: HrRequestItem }) {
 
 export function RequestsWorkspace({
   actor,
+  actorProfile,
+  hrPolicy,
   initialRequests,
   leaveBalance,
 }: {
   actor: ActiveEmployeeSession;
+  actorProfile: RequestActorProfile;
+  hrPolicy: HrCompensationPolicySetting;
   initialRequests: HrRequestItem[];
   leaveBalance: LeaveBalanceSummary;
 }) {
@@ -148,6 +158,23 @@ export function RequestsWorkspace({
   );
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+
+  const leaveExplanation = useMemo(
+    () =>
+      explainAnnualLeaveStatus({
+        contractType: actorProfile.contractType,
+        joinDateIso: actorProfile.currentJoinDate,
+        referenceDateIso: new Date().toISOString().slice(0, 10),
+        entitledDays: leaveBalance.quotaDays,
+        usedDays: leaveBalance.usedDays,
+      }),
+    [
+      actorProfile.contractType,
+      actorProfile.currentJoinDate,
+      leaveBalance.quotaDays,
+      leaveBalance.usedDays,
+    ],
+  );
 
   useEffect(() => {
     setRequests(initialRequests);
@@ -287,7 +314,9 @@ export function RequestsWorkspace({
 
       {/* Ringkasan Kuota Cuti */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="border-l-[3px] border-l-teal-700">
+        <Card
+          className={`border-l-[3px] ${leaveExplanation.eligible ? "border-l-teal-700" : "border-l-amber-600"}`}
+        >
           <CardBody>
             <p className="label-micro text-slate-600">
               Sisa Kuota Cuti ({leaveBalance.year})
@@ -298,6 +327,27 @@ export function RequestsWorkspace({
                 / {leaveBalance.quotaDays} hari
               </span>
             </p>
+            <div
+              className={[
+                "mt-2.5 flex items-start gap-1.5 rounded-md border px-2.5 py-2 text-xs leading-snug",
+                leaveExplanation.eligible
+                  ? "border-teal-200 bg-teal-50 text-teal-900"
+                  : "border-amber-300 bg-amber-50 text-amber-900",
+              ].join(" ")}
+            >
+              <Info
+                size={15}
+                weight="regular"
+                aria-hidden="true"
+                className="mt-0.5 shrink-0"
+              />
+              <div>
+                <p className="font-semibold">{leaveExplanation.reasonTitle}</p>
+                <p className="mt-0.5 opacity-90">
+                  {leaveExplanation.reasonDetail}
+                </p>
+              </div>
+            </div>
           </CardBody>
         </Card>
 
@@ -351,6 +401,22 @@ export function RequestsWorkspace({
           <span className="font-mono text-xs tabular-nums opacity-85">
             ({requests.length})
           </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "recap"}
+          onClick={() => setTab("recap")}
+          className={[
+            "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-semibold transition-colors",
+            tab === "recap"
+              ? "border-teal-700 bg-teal-700 text-white"
+              : "border-slate-300 bg-white text-slate-800 hover:bg-teal-50",
+          ].join(" ")}
+        >
+          <FileText size={18} weight="regular" aria-hidden="true" />
+          <span>Rekap Bulanan & Slip SPL</span>
         </button>
 
         <button
@@ -557,6 +623,12 @@ export function RequestsWorkspace({
             }}
           />
         </>
+      ) : tab === "recap" ? (
+        <MonthlyRecapPanel
+          actorProfile={actorProfile}
+          requests={requests}
+          hrPolicy={hrPolicy}
+        />
       ) : (
         <TeamCalendarPanel />
       )}

@@ -8,11 +8,13 @@ import {
   approvalRulesFormSchema,
   assetCategoryOverrideSchema,
   assetLoanPolicySchema,
+  hrCompensationPolicySchema,
   ticketSlaHoursSchema,
 } from "@/features/settings/schemas";
 import {
   updateApprovalEscalationRules,
   updateGlobalAssetLoanPolicy,
+  updateHrCompensationPolicySettings,
   updateTicketSlaSettings,
   upsertAssetCategoryOverride,
 } from "@/features/settings/service";
@@ -219,5 +221,43 @@ export async function saveTicketSlaAction(
     return { success: "Target SLA tiket antar divisi berhasil disimpan." };
   } catch (error) {
     return toErrorState(error, "Gagal menyimpan SLA tiket.");
+  }
+}
+
+export async function saveHrCompensationPolicyAction(
+  _prevState: SettingsActionState,
+  formData: FormData,
+): Promise<SettingsActionState> {
+  try {
+    const actor = await requireActiveEmployee({ roles: ["admin"] });
+    const rawPayload = {
+      payrollCutoffDay: formData.get("payrollCutoffDay"),
+      harianLepasOvertimeRate: formData.get("harianLepasOvertimeRate"),
+      pkwtOvertimeRate: formData.get("pkwtOvertimeRate"),
+      pkwttOvertimeRate: formData.get("pkwttOvertimeRate"),
+    };
+
+    if (isDemoMode()) {
+      const parsed = hrCompensationPolicySchema.safeParse(rawPayload);
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues[0]?.message ??
+            "Pengaturan kebijakan HR & tutup buku tidak valid",
+        );
+      }
+      return demoSimulatedSettingsSuccess();
+    }
+
+    await updateHrCompensationPolicySettings(actor, rawPayload);
+    revalidatePath("/admin/settings");
+    revalidatePath("/requests");
+    return {
+      success: "Kebijakan HR & tanggal tutup buku bulanan berhasil disimpan.",
+    };
+  } catch (error) {
+    return toErrorState(
+      error,
+      "Gagal menyimpan kebijakan HR & tutup buku.",
+    );
   }
 }

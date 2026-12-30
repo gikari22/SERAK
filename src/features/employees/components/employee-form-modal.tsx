@@ -1,6 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
+import {
+  CONTRACT_TYPE_LABELS,
+  EMPLOYMENT_CONTRACT_TYPES,
+} from "@/shared/constants/defaults";
 import type { UserRole } from "@/shared/constants/roles";
 import { ROLE_LABELS } from "@/shared/lib/format";
 import {
@@ -174,22 +178,39 @@ export function EmployeeFormModal({
           </FormField>
         </div>
 
-        <FormField id="emp-manager" label="Atasan Langsung / Lead (opsional)">
-          <Select
-            id="emp-manager"
-            name="managerId"
-            defaultValue={editing?.managerId ?? ""}
-          >
-            <option value="">-- Belum ditetapkan --</option>
-            {approvers
-              .filter((a) => a.id !== editing?.id)
-              .map((approver) => (
-                <option key={approver.id} value={approver.id}>
-                  {approver.fullName} ({approver.nik}) — {approver.departmentName}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField id="emp-contract" label="Jenis Kontrak Kerja" required>
+            <Select
+              id="emp-contract"
+              name="contractType"
+              defaultValue={editing?.contractType ?? "pkwt"}
+              required
+            >
+              {EMPLOYMENT_CONTRACT_TYPES.map((ct) => (
+                <option key={ct} value={ct}>
+                  {CONTRACT_TYPE_LABELS[ct]}
                 </option>
               ))}
-          </Select>
-        </FormField>
+            </Select>
+          </FormField>
+
+          <FormField id="emp-manager" label="Atasan Langsung / Lead (opsional)">
+            <Select
+              id="emp-manager"
+              name="managerId"
+              defaultValue={editing?.managerId ?? ""}
+            >
+              <option value="">-- Belum ditetapkan --</option>
+              {approvers
+                .filter((a) => a.id !== editing?.id)
+                .map((approver) => (
+                  <option key={approver.id} value={approver.id}>
+                    {approver.fullName} ({approver.nik}) — {approver.departmentName}
+                  </option>
+                ))}
+            </Select>
+          </FormField>
+        </div>
 
         {!editing ? (
           <>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { EMPLOYMENT_CONTRACT_TYPES } from "@/shared/constants/defaults";
 import {
   EMPLOYMENT_STATUSES,
   REHIRE_STATUSES,
@@ -71,6 +72,7 @@ export const createEmployeeSchema = z.object({
       "Atasan tidak valid",
     ),
   role: z.enum(USER_ROLES),
+  contractType: z.enum(EMPLOYMENT_CONTRACT_TYPES).default("pkwt"),
   jobTitle: z
     .string()
     .trim()
@@ -119,6 +121,7 @@ export const updateEmployeeSchema = z.object({
       "Atasan tidak valid",
     ),
   role: z.enum(USER_ROLES),
+  contractType: z.enum(EMPLOYMENT_CONTRACT_TYPES).optional(),
   hrNotes: z
     .string()
     .trim()

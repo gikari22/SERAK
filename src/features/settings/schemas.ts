@@ -182,3 +182,26 @@ export const ticketSlaHoursSchema = z
     path: ["low"],
     message: "SLA Rendah harus >= SLA Normal",
   });
+
+export const hrCompensationPolicySchema = z.object({
+  payrollCutoffDay: z.coerce
+    .number()
+    .int("Tanggal tutup buku harus bilangan bulat")
+    .min(1, "Tanggal tutup buku minimal 1")
+    .max(31, "Tanggal tutup buku maksimal 31"),
+  harianLepasOvertimeRate: z.coerce
+    .number()
+    .int("Tarif lembur Harian Lepas harus bilangan bulat")
+    .min(0, "Tarif lembur Harian Lepas tidak boleh negatif")
+    .max(10_000_000, "Tarif lembur terlalu besar"),
+  pkwtOvertimeRate: z.coerce
+    .number()
+    .int("Tarif lembur PKWT harus bilangan bulat")
+    .min(0, "Tarif lembur PKWT tidak boleh negatif")
+    .max(10_000_000, "Tarif lembur terlalu besar"),
+  pkwttOvertimeRate: z.coerce
+    .number()
+    .int("Tarif lembur PKWTT harus bilangan bulat")
+    .min(0, "Tarif lembur PKWTT tidak boleh negatif")
+    .max(10_000_000, "Tarif lembur terlalu besar"),
+});

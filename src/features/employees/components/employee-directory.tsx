@@ -4,6 +4,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MagnifyingGlass, Plus } from "@phosphor-icons/react/ssr";
+import {
+  CONTRACT_TYPE_LABELS,
+  type EmploymentContractType,
+} from "@/shared/constants/defaults";
 import type { EmploymentStatus, UserRole } from "@/shared/constants/roles";
 import { ROLE_LABELS } from "@/shared/lib/format";
 import {
@@ -27,6 +31,25 @@ const STATUS_ACCENT: Record<string, string> = {
   resigned: "border-l-slate-400",
   terminated: "border-l-red-700",
 };
+
+const CONTRACT_BADGE_STYLE: Record<EmploymentContractType, string> = {
+  harian_lepas: "border-amber-400 bg-amber-50 text-amber-900",
+  pkwt: "border-sky-400 bg-sky-50 text-sky-900",
+  pkwtt: "border-emerald-400 bg-emerald-50 text-emerald-900",
+};
+
+function ContractBadge({ contractType }: { contractType: EmploymentContractType }) {
+  return (
+    <span
+      className={[
+        "inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-semibold leading-none",
+        CONTRACT_BADGE_STYLE[contractType],
+      ].join(" ")}
+    >
+      {CONTRACT_TYPE_LABELS[contractType]}
+    </span>
+  );
+}
 
 export function EmployeeDirectory({
   actorRole,
@@ -193,6 +216,13 @@ export function EmployeeDirectory({
             ),
           },
           {
+            key: "contract",
+            header: "Kontrak",
+            render: (item) => (
+              <ContractBadge contractType={item.contractType} />
+            ),
+          },
+          {
             key: "status",
             header: "Status",
             render: (item) => (
@@ -226,9 +256,12 @@ export function EmployeeDirectory({
             <p className="mt-1.5 text-base font-semibold text-slate-900">
               {item.fullName}
             </p>
-            <p className="text-sm text-slate-600">
-              {item.departmentName} · {ROLE_LABELS[item.role]}
-            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+              <span>
+                {item.departmentName} · {ROLE_LABELS[item.role]}
+              </span>
+              <ContractBadge contractType={item.contractType} />
+            </div>
             <div className="mt-3 border-t border-slate-100 pt-3">
               <Link
                 href={`/hr/employees/${item.id}`}

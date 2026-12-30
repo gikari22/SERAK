@@ -4,9 +4,11 @@ import { approvalRules, assetCategories, systemSettings } from "@/db/schema";
 import {
   DEFAULT_APPROVAL_RULES,
   DEFAULT_ASSET_LOAN_POLICY,
+  DEFAULT_HR_COMPENSATION_POLICY,
   DEFAULT_TICKET_SLA_HOURS,
   SYSTEM_SETTING_KEYS,
   type AssetLoanPolicySetting,
+  type HrCompensationPolicySetting,
   type TicketSlaHoursSetting,
 } from "@/shared/constants/defaults";
 import {
@@ -14,6 +16,7 @@ import {
   getDemoSettingsAssetCategories,
   isDemoMode,
 } from "@/shared/lib/demo";
+import { normalizeHrCompensationPolicy } from "@/shared/lib/hr-rules";
 import type {
   AdminSettingsBundle,
   ApprovalRuleRecord,
@@ -106,19 +109,45 @@ export async function listApprovalRules(): Promise<ApprovalRuleRecord[]> {
   );
 }
 
+export async function getHrCompensationPolicySettings(): Promise<HrCompensationPolicySetting> {
+  if (isDemoMode()) {
+    return normalizeHrCompensationPolicy(DEFAULT_HR_COMPENSATION_POLICY);
+  }
+  const [row] = await getDb()
+    .select({ valueJson: systemSettings.valueJson })
+    .from(systemSettings)
+    .where(eq(systemSettings.key, SYSTEM_SETTING_KEYS.HR_COMPENSATION_POLICY))
+    .limit(1);
+
+  if (!row?.valueJson || typeof row.valueJson !== "object") {
+    return normalizeHrCompensationPolicy(DEFAULT_HR_COMPENSATION_POLICY);
+  }
+
+  return normalizeHrCompensationPolicy(
+    row.valueJson as Partial<HrCompensationPolicySetting>,
+  );
+}
+
 export async function getAdminSettingsBundle(): Promise<AdminSettingsBundle> {
-  const [assetLoanPolicy, categories, rules, ticketSlaHours] =
-    await Promise.all([
-      getGlobalAssetLoanPolicy(),
-      listAssetCategories(),
-      listApprovalRules(),
-      getTicketSlaSettings(),
-    ]);
+  const [
+    assetLoanPolicy,
+    categories,
+    rules,
+    ticketSlaHours,
+    hrCompensationPolicy,
+  ] = await Promise.all([
+    getGlobalAssetLoanPolicy(),
+    listAssetCategories(),
+    listApprovalRules(),
+    getTicketSlaSettings(),
+    getHrCompensationPolicySettings(),
+  ]);
 
   return {
     assetLoanPolicy,
     assetCategories: categories,
     approvalRules: rules,
     ticketSlaHours,
+    hrCompensationPolicy,
   };
 }

@@ -1,3 +1,4 @@
+import type { EmploymentContractType } from "@/shared/constants/defaults";
 import type {
   EmploymentStatus,
   RehireStatus,
@@ -31,6 +32,7 @@ export interface EmployeeListItem {
   managerName: string | null;
   role: UserRole;
   status: EmploymentStatus;
+  contractType: EmploymentContractType;
   mustChangePassword: boolean;
   rehireEligible: RehireStatus | null;
   currentJoinDate: string;

@@ -5,6 +5,7 @@ import { getAdminSettingsBundle } from "@/features/settings/queries";
 import { ApprovalRulesForm } from "@/features/settings/components/approval-rules-form";
 import { AssetPolicyForm } from "@/features/settings/components/asset-policy-form";
 import { CategoryOverrideManager } from "@/features/settings/components/category-override-manager";
+import { HrPolicyForm } from "@/features/settings/components/hr-policy-form";
 import { TicketSlaForm } from "@/features/settings/components/ticket-sla-form";
 
 export const dynamic = "force-dynamic";
@@ -40,6 +41,7 @@ export default async function AdminSettingsPage() {
         </p>
       </div>
 
+      <HrPolicyForm initialPolicy={bundle.hrCompensationPolicy} />
       <AssetPolicyForm initialPolicy={bundle.assetLoanPolicy} />
       <CategoryOverrideManager categories={bundle.assetCategories} />
       <ApprovalRulesForm rules={bundle.approvalRules} />

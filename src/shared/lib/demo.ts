@@ -42,6 +42,7 @@ import type {
   HrRequestItem,
   LeaveBalanceSummary,
   LeavePayload,
+  RequestActorProfile,
   RequestPayload,
   TeamLeaveCalendarItem,
 } from "@/features/requests/types";
@@ -1009,6 +1010,9 @@ export const DEMO_HR_REQUESTS: readonly DemoHrRequestFixture[] = [
       durationHours: 3.5,
       workDescription:
         "Menyelesaikan perhitungan stok opname tahunan rak A sampai D.",
+      contractTypeSnapshot: "pkwtt",
+      estimatedHourlyRate: 35000,
+      estimatedOvertimePay: 122500,
     },
     attachmentFileName: "jadwal-spl-opname-des2026.pdf",
     attachmentSizeBytes: 428_500,
@@ -1227,6 +1231,9 @@ export const DEMO_HR_REQUESTS: readonly DemoHrRequestFixture[] = [
       endTime: "19:00",
       durationHours: 2,
       workDescription: "Merapikan palet kosong di area unloading.",
+      contractTypeSnapshot: "pkwtt",
+      estimatedHourlyRate: 35000,
+      estimatedOvertimePay: 70000,
     },
     attachmentFileName: null,
     attachmentSizeBytes: null,
@@ -1254,6 +1261,72 @@ export const DEMO_HR_REQUESTS: readonly DemoHrRequestFixture[] = [
     ],
     createdAt: "2026-12-15T04:00:00.000Z",
     updatedAt: "2026-12-15T06:45:00.000Z",
+  },
+  {
+    id: "40000000-0000-4000-8000-000000000009",
+    requestNo: "SPL/2026/0003",
+    type: "overtime",
+    requesterId: EMP_KRY001_ID,
+    requesterNik: "KRY001",
+    requesterName: "Operator Gudang",
+    departmentId: DEPT_WH_ID,
+    departmentName: "Warehouse & Logistics",
+    currentLeadId: EMP_SPV001_ID,
+    currentLeadName: "Supervisor Gudang",
+    status: "approved",
+    submittedAt: "2026-12-18T03:00:00.000Z",
+    leadWarningAt: "2026-12-18T06:00:00.000Z",
+    leadDeadlineAt: "2026-12-18T09:00:00.000Z",
+    isNearDeadline: false,
+    escalatedFromLead: false,
+    escalatedAt: null,
+    payload: {
+      kind: "overtime",
+      mode: "aktual",
+      date: "2026-12-18",
+      startTime: "17:00",
+      endTime: "20:00",
+      durationHours: 3,
+      workDescription:
+        "Bongkar muat pengiriman kontainer bahan baku prioritas akhir tahun.",
+      contractTypeSnapshot: "pkwtt",
+      estimatedHourlyRate: 35000,
+      estimatedOvertimePay: 105000,
+    },
+    attachmentFileName: null,
+    attachmentSizeBytes: null,
+    rejectReason: null,
+    approvalHistory: [
+      {
+        id: "41000000-0000-4000-8000-000000000014",
+        stepLevel: 1,
+        actorName: "Operator Gudang",
+        actorRoleLabel: "Karyawan",
+        action: "submit",
+        note: "SPL aktual dikirim ke atasan langsung.",
+        createdAt: "2026-12-18T03:00:00.000Z",
+      },
+      {
+        id: "41000000-0000-4000-8000-000000000015",
+        stepLevel: 1,
+        actorName: "Supervisor Gudang",
+        actorRoleLabel: "Supervisor / Lead",
+        action: "approve",
+        note: "Sesuai jadwal bongkar muat kontainer.",
+        createdAt: "2026-12-18T04:15:00.000Z",
+      },
+      {
+        id: "41000000-0000-4000-8000-000000000016",
+        stepLevel: 2,
+        actorName: "Staf HR & GA",
+        actorRoleLabel: "HR & GA",
+        action: "approve",
+        note: "Disetujui final untuk rekap lembur periode Desember 2026.",
+        createdAt: "2026-12-18T07:00:00.000Z",
+      },
+    ],
+    createdAt: "2026-12-18T03:00:00.000Z",
+    updatedAt: "2026-12-18T07:00:00.000Z",
   },
 ];
 
@@ -1802,6 +1875,31 @@ function stripInternalRequestFields(
   };
 }
 
+export function getDemoRequestActorProfile(
+  employeeId: string,
+): RequestActorProfile {
+  const emp = EMPLOYEE_BY_ID.get(employeeId);
+  if (!emp) {
+    return {
+      id: employeeId,
+      nik: "-",
+      fullName: "-",
+      departmentName: "-",
+      contractType: "pkwt",
+      currentJoinDate: new Date().toISOString().slice(0, 10),
+    };
+  }
+  const dept = DEPARTMENT_BY_ID.get(emp.departmentId);
+  return {
+    id: emp.id,
+    nik: emp.nik,
+    fullName: emp.fullName,
+    departmentName: dept?.name ?? "-",
+    contractType: emp.contractType,
+    currentJoinDate: emp.currentJoinDate,
+  };
+}
+
 export function getDemoLeaveBalance(
   employeeId: string,
   year: number = new Date().getUTCFullYear(),
@@ -2144,6 +2242,7 @@ function toEmployeeListItem(emp: DemoEmployeeFixture): EmployeeListItem {
     managerName: mgr?.fullName ?? null,
     role: emp.role,
     status: emp.status,
+    contractType: emp.contractType,
     mustChangePassword: emp.mustChangePassword,
     rehireEligible: emp.rehireEligible,
     currentJoinDate: emp.currentJoinDate,

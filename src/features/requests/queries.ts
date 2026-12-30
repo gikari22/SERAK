@@ -17,14 +17,19 @@ import {
 import {
   getDemoHrRequests,
   getDemoLeaveBalance,
+  getDemoRequestActorProfile,
   getDemoTeamLeaveCalendar,
   isDemoMode,
 } from "@/shared/lib/demo";
-import { calculateAnnualLeaveEntitlement } from "@/shared/lib/hr-rules";
+import {
+  calculateAnnualLeaveEntitlement,
+  normalizeHrCompensationPolicy,
+} from "@/shared/lib/hr-rules";
 import type {
   HrRequestItem,
   LeaveBalanceSummary,
   LeavePayload,
+  RequestActorProfile,
   RequestApprovalRecord,
   RequestPayload,
   TeamLeaveCalendarItem,
@@ -47,10 +52,7 @@ export async function getHrCompensationPolicy(
   executor?: DbOrTx,
 ): Promise<HrCompensationPolicySetting> {
   if (isDemoMode() && !executor) {
-    return {
-      ...DEFAULT_HR_COMPENSATION_POLICY,
-      byContractType: { ...DEFAULT_HR_COMPENSATION_POLICY.byContractType },
-    };
+    return normalizeHrCompensationPolicy(DEFAULT_HR_COMPENSATION_POLICY);
   }
 
   const db = executor ?? getDb();
@@ -61,18 +63,49 @@ export async function getHrCompensationPolicy(
     .limit(1);
 
   if (!row || typeof row.valueJson !== "object" || row.valueJson === null) {
-    return DEFAULT_HR_COMPENSATION_POLICY;
+    return normalizeHrCompensationPolicy(DEFAULT_HR_COMPENSATION_POLICY);
   }
 
-  return {
-    ...DEFAULT_HR_COMPENSATION_POLICY,
-    ...(row.valueJson as Partial<HrCompensationPolicySetting>),
-    byContractType: {
-      ...DEFAULT_HR_COMPENSATION_POLICY.byContractType,
-      ...((row.valueJson as Partial<HrCompensationPolicySetting>)
-        .byContractType ?? {}),
-    },
-  };
+  return normalizeHrCompensationPolicy(
+    row.valueJson as Partial<HrCompensationPolicySetting>,
+  );
+}
+
+export async function getRequestActorProfile(
+  employeeId: string,
+  executor?: DbOrTx,
+): Promise<RequestActorProfile> {
+  if (isDemoMode() && !executor) {
+    return getDemoRequestActorProfile(employeeId);
+  }
+
+  const db = executor ?? getDb();
+  const [row] = await db
+    .select({
+      id: employees.id,
+      nik: employees.nik,
+      fullName: employees.fullName,
+      departmentName: departments.name,
+      contractType: employees.contractType,
+      currentJoinDate: employees.currentJoinDate,
+    })
+    .from(employees)
+    .innerJoin(departments, eq(departments.id, employees.departmentId))
+    .where(eq(employees.id, employeeId))
+    .limit(1);
+
+  if (!row) {
+    return {
+      id: employeeId,
+      nik: "-",
+      fullName: "-",
+      departmentName: "-",
+      contractType: "pkwt",
+      currentJoinDate: new Date().toISOString().slice(0, 10),
+    };
+  }
+
+  return row;
 }
 
 export async function getMyLeaveBalance(

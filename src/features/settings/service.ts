@@ -4,6 +4,7 @@ import { approvalRules, assetCategories, systemSettings } from "@/db/schema";
 import {
   SYSTEM_SETTING_KEYS,
   type AssetLoanPolicySetting,
+  type HrCompensationPolicySetting,
   type TicketSlaHoursSetting,
 } from "@/shared/constants/defaults";
 import { logAudit, type AuditLogInput } from "@/shared/lib/audit";
@@ -13,10 +14,12 @@ import {
   approvalRulesFormSchema,
   assetCategoryOverrideSchema,
   assetLoanPolicySchema,
+  hrCompensationPolicySchema,
   ticketSlaHoursSchema,
 } from "@/features/settings/schemas";
 import {
   getGlobalAssetLoanPolicy,
+  getHrCompensationPolicySettings,
   getTicketSlaSettings,
   listApprovalRules,
 } from "@/features/settings/queries";
@@ -336,4 +339,73 @@ export async function updateTicketSlaSettings(
   });
 
   return parsed.data;
+}
+
+export async function updateHrCompensationPolicySettings(
+  actor: ActiveEmployeeSession,
+  rawInput: unknown,
+): Promise<HrCompensationPolicySetting> {
+  assertAdmin(actor);
+  const parsed = hrCompensationPolicySchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new ValidationError(
+      parsed.error.issues[0]?.message ??
+        "Pengaturan kebijakan HR & tutup buku tidak valid",
+    );
+  }
+
+  const db = getDb();
+  const before = await getHrCompensationPolicySettings();
+  const nextPolicy: HrCompensationPolicySetting = {
+    ...before,
+    payrollCutoffDay: parsed.data.payrollCutoffDay,
+    byContractType: {
+      harian_lepas: {
+        ...before.byContractType.harian_lepas,
+        overtimeHourlyRate: parsed.data.harianLepasOvertimeRate,
+      },
+      pkwt: {
+        ...before.byContractType.pkwt,
+        overtimeHourlyRate: parsed.data.pkwtOvertimeRate,
+      },
+      pkwtt: {
+        ...before.byContractType.pkwtt,
+        overtimeHourlyRate: parsed.data.pkwttOvertimeRate,
+      },
+    },
+  };
+
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(systemSettings)
+      .values({
+        key: SYSTEM_SETTING_KEYS.HR_COMPENSATION_POLICY,
+        valueJson: nextPolicy,
+        updatedBy: actor.id,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: systemSettings.key,
+        set: {
+          valueJson: nextPolicy,
+          updatedBy: actor.id,
+          updatedAt: new Date(),
+        },
+      });
+
+    await logAudit(
+      {
+        actorEmployeeId: actor.id,
+        actorRole: actor.role,
+        action: "SETTING_HR_POLICY_UPDATE",
+        entityType: "system_settings",
+        entityId: SYSTEM_SETTING_KEYS.HR_COMPENSATION_POLICY,
+        beforeData: { ...before },
+        afterData: { ...nextPolicy },
+      },
+      tx,
+    );
+  });
+
+  return nextPolicy;
 }

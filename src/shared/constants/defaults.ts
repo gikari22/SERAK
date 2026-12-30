@@ -1,6 +1,18 @@
 import type { UserRole } from "@/shared/constants/roles";
 
-export type EmploymentContractType = "harian_lepas" | "pkwt" | "pkwtt";
+export const EMPLOYMENT_CONTRACT_TYPES = [
+  "harian_lepas",
+  "pkwt",
+  "pkwtt",
+] as const;
+
+export type EmploymentContractType = (typeof EMPLOYMENT_CONTRACT_TYPES)[number];
+
+export const CONTRACT_TYPE_LABELS: Record<EmploymentContractType, string> = {
+  harian_lepas: "Harian Lepas",
+  pkwt: "PKWT",
+  pkwtt: "PKWTT",
+};
 
 export interface AssetLoanPolicySetting {
   maxLoanDays: number;
@@ -27,6 +39,7 @@ export interface HrCompensationPolicySetting {
   annualLeaveQuotaDays: number;
   thrMinTenureMonths: number;
   thrFullTenureMonths: number;
+  payrollCutoffDay: number;
   byContractType: Record<EmploymentContractType, ContractCompensationRule>;
 }
 
@@ -55,6 +68,7 @@ export const DEFAULT_HR_COMPENSATION_POLICY: HrCompensationPolicySetting = {
   annualLeaveQuotaDays: 12,
   thrMinTenureMonths: 1,
   thrFullTenureMonths: 12,
+  payrollCutoffDay: 30,
   byContractType: {
     harian_lepas: {
       overtimeHourlyRate: 20000,

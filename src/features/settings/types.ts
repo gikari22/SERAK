@@ -1,5 +1,6 @@
 import type {
   AssetLoanPolicySetting,
+  HrCompensationPolicySetting,
   TicketSlaHoursSetting,
 } from "@/shared/constants/defaults";
 
@@ -44,6 +45,7 @@ export interface AdminSettingsBundle {
   assetCategories: AssetCategoryRecord[];
   approvalRules: ApprovalRuleRecord[];
   ticketSlaHours: TicketSlaHoursSetting;
+  hrCompensationPolicy: HrCompensationPolicySetting;
 }
 
 export interface SettingsActionState {

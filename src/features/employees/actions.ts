@@ -79,6 +79,7 @@ export async function createEmployeeAction(
         departmentId: getOptionalFormString(formData, "departmentId"),
         managerId: getOptionalFormString(formData, "managerId"),
         role: getOptionalFormString(formData, "role"),
+        contractType: getOptionalFormString(formData, "contractType"),
         jobTitle: getOptionalFormString(formData, "jobTitle"),
         currentJoinDate: getOptionalFormString(formData, "currentJoinDate"),
         initialPassword: getOptionalFormString(formData, "initialPassword"),
@@ -101,6 +102,7 @@ export async function createEmployeeAction(
       departmentId: formData.get("departmentId"),
       managerId: formData.get("managerId"),
       role: formData.get("role"),
+      contractType: getOptionalFormString(formData, "contractType"),
       jobTitle: formData.get("jobTitle"),
       currentJoinDate: formData.get("currentJoinDate"),
       initialPassword: formData.get("initialPassword"),
@@ -128,6 +130,7 @@ export async function updateEmployeeAction(
         departmentId: getOptionalFormString(formData, "departmentId"),
         managerId: getOptionalFormString(formData, "managerId"),
         role: getOptionalFormString(formData, "role"),
+        contractType: getOptionalFormString(formData, "contractType"),
         hrNotes: getOptionalFormString(formData, "hrNotes"),
       });
       if (!parsed.success) {
@@ -154,6 +157,7 @@ export async function updateEmployeeAction(
       departmentId: formData.get("departmentId"),
       managerId: formData.get("managerId"),
       role: formData.get("role"),
+      contractType: getOptionalFormString(formData, "contractType"),
       hrNotes: formData.get("hrNotes"),
     });
     revalidatePath("/hr/employees");

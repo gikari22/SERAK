@@ -1,8 +1,19 @@
+import type { EmploymentContractType } from "@/shared/constants/defaults";
+
 /**
  * Tipe domain pengajuan HR selaras dengan `src/db/schema/hr-requests.ts`
  * dan enum di `src/db/schema/enums.ts`.
  */
 export type RequestType = "leave" | "permit" | "overtime" | "attendance_fix";
+
+export interface RequestActorProfile {
+  id: string;
+  nik: string;
+  fullName: string;
+  departmentName: string;
+  contractType: EmploymentContractType;
+  currentJoinDate: string;
+}
 
 export type RequestStatus =
   | "draft"
@@ -52,6 +63,9 @@ export interface OvertimePayload {
   endTime: string;
   durationHours: number;
   workDescription: string;
+  contractTypeSnapshot?: EmploymentContractType;
+  estimatedHourlyRate?: number;
+  estimatedOvertimePay?: number;
 }
 
 export interface AttendanceFixPayload {
