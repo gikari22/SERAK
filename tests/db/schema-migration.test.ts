@@ -14,13 +14,14 @@ const EXPECTED_TABLES = [
   "departments",
   "employees",
   "employment_histories",
-  // System & In-App Notifications (6)
+  // System & In-App Notifications (7)
   "system_settings",
   "approval_rules",
   "document_sequences",
   "audit_logs",
   "notifications",
   "announcements",
+  "record_notes",
   // Assets (3)
   "asset_categories",
   "assets",
@@ -45,6 +46,8 @@ const EXPECTED_ENUMS = [
   "requestStatusEnum",
   "ticketPriorityEnum",
   "ticketStatusEnum",
+  "employmentContractTypeEnum",
+  "chatterEntityTypeEnum",
 ] as const;
 
 function readAllMigrationsSql(): string {
@@ -67,7 +70,7 @@ function readAllMigrationsSql(): string {
 }
 
 describe("db/schema & offline SQL migrations", () => {
-  it("exports all 22 tables and 9 enums from src/db/schema/index.ts", () => {
+  it("exports all 23 tables and 11 enums from src/db/schema/index.ts", () => {
     const exportedTableNames = Object.values(schema)
       .filter((value) => isTable(value))
       .map((table) => getTableName(table));
@@ -110,6 +113,9 @@ describe("db/schema & offline SQL migrations", () => {
 
     // Unread notifications index
     expect(sql).toContain("idx_notifications_unread");
+
+    // Record chatter timeline composite index
+    expect(sql).toContain("idx_record_notes_entity_timeline");
 
     // Double append-only protection on audit_logs (REVOKE + TRIGGER)
     expect(sql).toMatch(/REVOKE UPDATE,\s*DELETE ON "audit_logs" FROM PUBLIC/i);

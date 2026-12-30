@@ -36,6 +36,13 @@
       "when": 1798282673400,
       "tag": "0004_add_employee_contract_type",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798601774167,
+      "tag": "0005_add_record_notes_chatter",
+      "breakpoints": true
     }
   ]
 }

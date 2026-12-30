@@ -25,6 +25,7 @@ import {
   ResponsiveDataList,
   StatusBadge,
 } from "@/shared/ui";
+import { RecordChatter } from "@/features/chatter/components/record-chatter";
 import { EmployeeFormModal } from "@/features/employees/components/employee-form-modal";
 import { OffboardingModal } from "@/features/employees/components/offboarding-modal";
 import { RehireModal } from "@/features/employees/components/rehire-modal";
@@ -398,6 +399,17 @@ export function EmployeeDetailView({
                 </p>
               </div>
             )}
+          />
+        </CardBody>
+      </Card>
+
+      {/* Activity Log & Record Chatter Karyawan */}
+      <Card>
+        <CardBody>
+          <RecordChatter
+            entityType="employee"
+            entityId={employee.id}
+            actorRole={actorRole}
           />
         </CardBody>
       </Card>

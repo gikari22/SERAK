@@ -24,6 +24,12 @@ import type {
   AssetLoanRecord,
 } from "@/features/assets/types";
 import type {
+  ChatterEntityType,
+  EntityAuthorizationTarget,
+  RawChatterAuditRecord,
+  RawChatterNoteRecord,
+} from "@/features/chatter/types";
+import type {
   ApproverOption,
   DepartmentOption,
   EmployeeDetailBundle,
@@ -3879,4 +3885,657 @@ export function getDemoAnalyticsDataset() {
     assetLoans,
     tickets,
   };
+}
+
+// ============================================================================
+// 8. ACTIVITY LOG & RECORD CHATTER FIXTURES (v1.3)
+// ============================================================================
+
+export interface DemoRecordNoteFixture {
+  id: string;
+  entityType: ChatterEntityType;
+  entityId: string;
+  authorId: string;
+  body: string;
+  isInternal: boolean;
+  createdAt: string;
+}
+
+export const DEMO_RECORD_NOTES: readonly DemoRecordNoteFixture[] = [
+  // Assets
+  {
+    id: "90000000-0000-4000-8000-000000000001",
+    entityType: "asset",
+    entityId: AST_008_ID,
+    authorId: EMP_HRG001_ID,
+    body: "Lampu proyektor sudah dicek normal, tas pelindung & kabel HDMI 5m siap dipakai lintas divisi.",
+    isInternal: false,
+    createdAt: "2026-12-21T08:15:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000002",
+    entityType: "asset",
+    entityId: AST_001_ID,
+    authorId: EMP_HRG001_ID,
+    body: "Cradle USB & baterai cadangan disertakan dalam kotak pelindung nomor 01.",
+    isInternal: false,
+    createdAt: "2026-12-14T08:10:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000003",
+    entityType: "asset",
+    entityId: AST_001_ID,
+    authorId: EMP_HRG001_ID,
+    body: "Catatan internal GA: cek kondisi pin konektor cradle saat unit dikembalikan dari stok opname gudang.",
+    isInternal: true,
+    createdAt: "2026-12-23T03:00:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000004",
+    entityType: "asset",
+    entityId: AST_002_ID,
+    authorId: EMP_ADM001_ID,
+    body: "Image OS lapangan & sertifikat VPN gudang telah diperbarui pada pemeliharaan rutin Desember.",
+    isInternal: false,
+    createdAt: "2026-12-20T09:30:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000005",
+    entityType: "asset",
+    entityId: AST_007_ID,
+    authorId: EMP_HRG001_ID,
+    body: "Menunggu konfirmasi estimasi penggantian printhead thermal dari vendor servis resmi.",
+    isInternal: true,
+    createdAt: "2026-12-18T12:00:00.000Z",
+  },
+
+  // Asset Loans
+  {
+    id: "90000000-0000-4000-8000-000000000006",
+    entityType: "asset_loan",
+    entityId: "32000000-0000-4000-8000-000000000003",
+    authorId: EMP_KRY001_ID,
+    body: "Unit scanner masih dipakai merampungkan verifikasi stok rak D sampai akhir shift sore.",
+    isInternal: false,
+    createdAt: "2026-12-28T06:30:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000007",
+    entityType: "asset_loan",
+    entityId: "32000000-0000-4000-8000-000000000003",
+    authorId: EMP_SPV001_ID,
+    body: "Segera serahkan kembali ke loket GA begitu rekap rak D selesai agar tidak menambah hari keterlambatan.",
+    isInternal: false,
+    createdAt: "2026-12-29T02:00:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000008",
+    entityType: "asset_loan",
+    entityId: "32000000-0000-4000-8000-000000000003",
+    authorId: EMP_HRG001_ID,
+    body: "Perhitungan akhir denda keterlambatan akan dikunci saat berita acara serah terima fisik ditandatangani.",
+    isInternal: true,
+    createdAt: "2026-12-29T04:15:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000009",
+    entityType: "asset_loan",
+    entityId: "32000000-0000-4000-8000-000000000001",
+    authorId: EMP_SPV001_ID,
+    body: "Mohon disiapkan bersama stylus & pelindung karet untuk jadwal audit awal tahun.",
+    isInternal: false,
+    createdAt: "2026-12-28T09:30:00.000Z",
+  },
+
+  // HR Requests & Approvals
+  {
+    id: "90000000-0000-4000-8000-000000000010",
+    entityType: "request",
+    entityId: "40000000-0000-4000-8000-000000000001",
+    authorId: EMP_KRY001_ID,
+    body: "Bukti tangkapan layar nomor antrean pagi Satpas sudah saya lampirkan.",
+    isInternal: false,
+    createdAt: "2026-12-29T01:40:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000011",
+    entityType: "request",
+    entityId: "40000000-0000-4000-8000-000000000001",
+    authorId: EMP_HRG001_ID,
+    body: "Pantauan SLA HR: ingatkan Supervisor Gudang sebelum batas eskalasi sore ini.",
+    isInternal: true,
+    createdAt: "2026-12-29T03:45:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000012",
+    entityType: "request",
+    entityId: "40000000-0000-4000-8000-000000000004",
+    authorId: EMP_SPV001_ID,
+    body: "Target penyelesaian perhitungan rak A–D telah diverifikasi sesuai jadwal cut-off gudang.",
+    isInternal: false,
+    createdAt: "2026-12-27T05:35:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000013",
+    entityType: "request",
+    entityId: "40000000-0000-4000-8000-000000000004",
+    authorId: EMP_HRG001_ID,
+    body: "Verifikasi payroll: snapshot tarif lembur PKWTT cocok dengan kebijakan aktif periode Desember.",
+    isInternal: true,
+    createdAt: "2026-12-28T02:10:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000014",
+    entityType: "request",
+    entityId: "40000000-0000-4000-8000-000000000005",
+    authorId: EMP_HRG001_ID,
+    body: "Log tim IT mengonfirmasi unit mesin fingerprint gerbang operasi sempat terputus jaringan pukul 07:45–08:20 WIB.",
+    isInternal: true,
+    createdAt: "2026-12-27T07:15:00.000Z",
+  },
+
+  // Tickets
+  {
+    id: "90000000-0000-4000-8000-000000000015",
+    entityType: "ticket",
+    entityId: "50000000-0000-4000-8000-000000000001",
+    authorId: EMP_KRY002_ID,
+    body: "Port PoE switch koridor B sudah di-reset dan konektor RJ45 diganti baru; uji ping stabil 0% packet loss.",
+    isInternal: false,
+    createdAt: "2026-12-29T08:05:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000016",
+    entityType: "ticket",
+    entityId: "50000000-0000-4000-8000-000000000001",
+    authorId: EMP_ADM001_ID,
+    body: "Catatan internal IT/GA: siapkan unit Access Point cadangan dari rak server lantai 2 jika terjadi drop tegangan lagi.",
+    isInternal: true,
+    createdAt: "2026-12-29T08:20:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000017",
+    entityType: "ticket",
+    entityId: "50000000-0000-4000-8000-000000000002",
+    authorId: EMP_HRG001_ID,
+    body: "Teknisi vendor pintu industri terkonfirmasi masuk jadwal kunjungan lapangan siang ini.",
+    isInternal: false,
+    createdAt: "2026-12-28T06:15:00.000Z",
+  },
+
+  // Employees
+  {
+    id: "90000000-0000-4000-8000-000000000018",
+    entityType: "employee",
+    entityId: EMP_KRY001_ID,
+    authorId: EMP_SPV001_ID,
+    body: "Telah mengikuti penyegaran SOP K3 jalur forklift & penataan palet gudang pusat.",
+    isInternal: false,
+    createdAt: "2026-11-10T04:00:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000019",
+    entityType: "employee",
+    entityId: EMP_KRY001_ID,
+    authorId: EMP_HRG001_ID,
+    body: "Arsip internal HR: evaluasi disiplin semester II sangat baik, salinan sertifikat K3 tersimpan di map HR-WH-001.",
+    isInternal: true,
+    createdAt: "2026-12-05T03:30:00.000Z",
+  },
+  {
+    id: "90000000-0000-4000-8000-000000000020",
+    entityType: "employee",
+    entityId: EMP_KRY015_ID,
+    authorId: EMP_HRG001_ID,
+    body: "Exit clearance & pengembalian seluruh inventaris lapangan telah selesai tanpa tunggakan.",
+    isInternal: true,
+    createdAt: "2026-10-31T08:30:00.000Z",
+  },
+];
+
+const DEMO_EPHEMERAL_IDS: Readonly<Record<ChatterEntityType, string>> = {
+  request: "00000000-0000-4000-8000-000000009901",
+  ticket: "00000000-0000-4000-8000-000000009903",
+  asset_loan: "00000000-0000-4000-8000-000000009905",
+  asset: "00000000-0000-4000-8000-000000009906",
+  employee: "00000000-0000-4000-8000-000000009907",
+};
+
+export function getDemoChatterEntityTarget(
+  entityType: ChatterEntityType,
+  entityId: string,
+  actor?: { id: string; departmentId: string },
+): EntityAuthorizationTarget | null {
+  switch (entityType) {
+    case "asset": {
+      const asset = DEMO_ASSETS.find((item) => item.id === entityId);
+      if (asset) {
+        return { entityType: "asset", id: asset.id };
+      }
+      if (entityId === DEMO_EPHEMERAL_IDS.asset) {
+        return { entityType: "asset", id: entityId };
+      }
+      return null;
+    }
+    case "asset_loan": {
+      const loan = DEMO_ASSET_LOANS.find((item) => item.id === entityId);
+      if (loan) {
+        const borrower = EMPLOYEE_BY_ID.get(loan.employeeId);
+        return {
+          entityType: "asset_loan",
+          id: loan.id,
+          employeeId: loan.employeeId,
+          borrowerDepartmentId: borrower?.departmentId ?? DEPT_WH_ID,
+          borrowerManagerId: borrower?.managerId ?? null,
+        };
+      }
+      if (entityId === DEMO_EPHEMERAL_IDS.asset_loan && actor) {
+        return {
+          entityType: "asset_loan",
+          id: entityId,
+          employeeId: actor.id,
+          borrowerDepartmentId: actor.departmentId,
+          borrowerManagerId: null,
+        };
+      }
+      return null;
+    }
+    case "request": {
+      const req = DEMO_HR_REQUESTS.find((item) => item.id === entityId);
+      if (req) {
+        return {
+          entityType: "request",
+          id: req.id,
+          requesterId: req.requesterId,
+          departmentId: req.departmentId,
+          currentLeadId: req.currentLeadId,
+        };
+      }
+      if (entityId === DEMO_EPHEMERAL_IDS.request && actor) {
+        return {
+          entityType: "request",
+          id: entityId,
+          requesterId: actor.id,
+          departmentId: actor.departmentId,
+          currentLeadId: null,
+        };
+      }
+      return null;
+    }
+    case "ticket": {
+      const ticket = DEMO_TICKETS.find((item) => item.id === entityId);
+      if (ticket) {
+        return {
+          entityType: "ticket",
+          id: ticket.id,
+          reporterId: ticket.reporterId,
+          assigneeId: ticket.assigneeId,
+          sourceDepartmentId: ticket.sourceDepartmentId,
+          targetDepartmentId: ticket.targetDepartmentId,
+        };
+      }
+      if (entityId === DEMO_EPHEMERAL_IDS.ticket && actor) {
+        return {
+          entityType: "ticket",
+          id: entityId,
+          reporterId: actor.id,
+          assigneeId: null,
+          sourceDepartmentId: actor.departmentId,
+          targetDepartmentId: actor.departmentId,
+        };
+      }
+      return null;
+    }
+    case "employee": {
+      const emp = EMPLOYEE_BY_ID.get(entityId);
+      if (emp) {
+        return {
+          entityType: "employee",
+          id: emp.id,
+          departmentId: emp.departmentId,
+          managerId: emp.managerId,
+        };
+      }
+      return null;
+    }
+  }
+}
+
+export function getDemoRecordNotes(
+  entityType: ChatterEntityType,
+  entityId: string,
+  includeInternal: boolean,
+): RawChatterNoteRecord[] {
+  return DEMO_RECORD_NOTES.filter(
+    (note) =>
+      note.entityType === entityType &&
+      note.entityId === entityId &&
+      (includeInternal || !note.isInternal),
+  ).map((note) => {
+    const author = EMPLOYEE_BY_ID.get(note.authorId);
+    return {
+      id: note.id,
+      entityType: note.entityType,
+      entityId: note.entityId,
+      authorId: note.authorId,
+      authorNik: author?.nik ?? null,
+      authorName: author?.fullName ?? "Karyawan SERAK",
+      authorRole: author?.role ?? "employee",
+      body: note.body,
+      isInternal: note.isInternal,
+      createdAt: note.createdAt,
+    };
+  });
+}
+
+export function getDemoRecordAuditLogs(
+  entityType: ChatterEntityType,
+  entityId: string,
+): RawChatterAuditRecord[] {
+  const hrActor = EMPLOYEE_BY_ID.get(EMP_HRG001_ID)!;
+  const adminActor = EMPLOYEE_BY_ID.get(EMP_ADM001_ID)!;
+
+  if (entityType === "asset") {
+    const asset = DEMO_ASSETS.find((item) => item.id === entityId);
+    if (!asset) {
+      return [];
+    }
+    const items: RawChatterAuditRecord[] = [
+      {
+        id: `demo-audit-asset-create-${asset.id}`,
+        entityType: "assets",
+        entityId: asset.id,
+        action: "ASSET_CREATE",
+        actorEmployeeId: adminActor.id,
+        actorNik: adminActor.nik,
+        actorName: adminActor.fullName,
+        actorRole: adminActor.role,
+        beforeData: null,
+        afterData: {
+          code: asset.code,
+          name: asset.name,
+          status: "tersedia",
+        },
+        createdAt: asset.createdAt,
+      },
+    ];
+    if (asset.status === "rusak") {
+      items.push({
+        id: `demo-audit-asset-update-${asset.id}`,
+        entityType: "assets",
+        entityId: asset.id,
+        action: "ASSET_UPDATE",
+        actorEmployeeId: hrActor.id,
+        actorNik: hrActor.nik,
+        actorName: hrActor.fullName,
+        actorRole: hrActor.role,
+        beforeData: { status: "tersedia" },
+        afterData: {
+          code: asset.code,
+          status: "rusak",
+          conditionNote: asset.conditionNote,
+        },
+        createdAt: asset.updatedAt,
+      });
+    }
+    return items;
+  }
+
+  if (entityType === "asset_loan") {
+    const loan = DEMO_ASSET_LOANS.find((item) => item.id === entityId);
+    if (!loan) {
+      return [];
+    }
+    const borrower = EMPLOYEE_BY_ID.get(loan.employeeId);
+    const items: RawChatterAuditRecord[] = [
+      {
+        id: `demo-audit-loan-create-${loan.id}`,
+        entityType: "asset_loans",
+        entityId: loan.id,
+        action: "ASSET_LOAN_DRAFT_CREATE",
+        actorEmployeeId: loan.employeeId,
+        actorNik: borrower?.nik ?? loan.borrowerNik,
+        actorName: borrower?.fullName ?? loan.borrowerName,
+        actorRole: borrower?.role ?? "employee",
+        beforeData: null,
+        afterData: {
+          loanNo: loan.loanNo,
+          assetCode: loan.assetCode,
+          dateBorrow: loan.dateBorrow,
+          dateDue: loan.dateDue,
+          status: "draft",
+        },
+        createdAt: loan.createdAt,
+      },
+    ];
+
+    if (loan.status !== "draft" && loan.status !== "dibatalkan") {
+      const approveTime = new Date(
+        new Date(loan.createdAt).getTime() + 15 * 60_000,
+      ).toISOString();
+      items.push({
+        id: `demo-audit-loan-approve-${loan.id}`,
+        entityType: "asset_loans",
+        entityId: loan.id,
+        action: "ASSET_LOAN_APPROVE",
+        actorEmployeeId: hrActor.id,
+        actorNik: hrActor.nik,
+        actorName: loan.confirmedByName ?? hrActor.fullName,
+        actorRole: hrActor.role,
+        beforeData: { loanStatus: "draft" },
+        afterData: { loanNo: loan.loanNo, loanStatus: "dipinjam" },
+        createdAt: approveTime,
+      });
+    }
+
+    if (loan.status === "dikembalikan" && loan.returnedAt) {
+      items.push({
+        id: `demo-audit-loan-return-${loan.id}`,
+        entityType: "asset_loans",
+        entityId: loan.id,
+        action: "ASSET_LOAN_RETURN",
+        actorEmployeeId: hrActor.id,
+        actorNik: hrActor.nik,
+        actorName: loan.returnedByName ?? hrActor.fullName,
+        actorRole: hrActor.role,
+        beforeData: { loanStatus: "dipinjam" },
+        afterData: {
+          loanNo: loan.loanNo,
+          loanStatus: "dikembalikan",
+          lateDaysSnapshot: loan.lateDaysSnapshot ?? 0,
+          fineAmountSnapshot: loan.fineAmountSnapshot ?? 0,
+        },
+        createdAt: loan.returnedAt,
+      });
+    }
+
+    return items;
+  }
+
+  if (entityType === "request") {
+    const req = DEMO_HR_REQUESTS.find((item) => item.id === entityId);
+    if (!req) {
+      return [];
+    }
+    const requester = EMPLOYEE_BY_ID.get(req.requesterId);
+
+    if (req.approvalHistory.length === 0) {
+      return [
+        {
+          id: `demo-audit-req-init-${req.id}`,
+          entityType: "hr_request",
+          entityId: req.id,
+          action:
+            req.status === "draft"
+              ? "HR_REQUEST_DRAFT_CREATED"
+              : "HR_REQUEST_SUBMITTED",
+          actorEmployeeId: req.requesterId,
+          actorNik: requester?.nik ?? req.requesterNik,
+          actorName: requester?.fullName ?? req.requesterName,
+          actorRole: requester?.role ?? "employee",
+          beforeData: null,
+          afterData: {
+            requestNo: req.requestNo,
+            type: req.type,
+            status: req.status,
+          },
+          createdAt: req.submittedAt ?? req.createdAt,
+        },
+      ];
+    }
+
+    return req.approvalHistory.map((step) => {
+      const matchedActor = DEMO_EMPLOYEES.find(
+        (emp) => emp.fullName === step.actorName,
+      );
+      let actionCode = "HR_REQUEST_SUBMITTED";
+      if (step.action === "approve") {
+        actionCode =
+          step.stepLevel === 1
+            ? "HR_REQUEST_APPROVED_L1"
+            : "HR_REQUEST_APPROVED_FINAL";
+      } else if (step.action === "reject") {
+        actionCode = "HR_REQUEST_REJECTED";
+      } else if (step.action === "escalate") {
+        actionCode = "HR_REQUEST_ESCALATED";
+      } else if (step.action === "cancel") {
+        actionCode = "HR_REQUEST_CANCELLED";
+      }
+
+      return {
+        id: `demo-audit-req-step-${step.id}`,
+        entityType: "hr_request",
+        entityId: req.id,
+        action: actionCode,
+        actorEmployeeId: matchedActor?.id ?? null,
+        actorNik: matchedActor?.nik ?? null,
+        actorName: step.actorName,
+        actorRole: matchedActor?.role ?? null,
+        beforeData: null,
+        afterData: {
+          requestNo: req.requestNo,
+          note: step.note,
+        },
+        createdAt: step.createdAt,
+      };
+    });
+  }
+
+  if (entityType === "ticket") {
+    const ticket = DEMO_TICKETS.find((item) => item.id === entityId);
+    if (!ticket) {
+      return [];
+    }
+    const reporter = EMPLOYEE_BY_ID.get(ticket.reporterId);
+    const assignee = ticket.assigneeId
+      ? EMPLOYEE_BY_ID.get(ticket.assigneeId)
+      : null;
+
+    const items: RawChatterAuditRecord[] = [
+      {
+        id: `demo-audit-tkt-create-${ticket.id}`,
+        entityType: "ticket",
+        entityId: ticket.id,
+        action: "TICKET_CREATED",
+        actorEmployeeId: ticket.reporterId,
+        actorNik: reporter?.nik ?? ticket.reporterNik,
+        actorName: reporter?.fullName ?? ticket.reporterName,
+        actorRole: reporter?.role ?? "employee",
+        beforeData: null,
+        afterData: {
+          ticketNo: ticket.ticketNo,
+          priority: ticket.priority,
+          status: "open",
+        },
+        createdAt: ticket.createdAt,
+      },
+    ];
+
+    if (ticket.status !== "open" || ticket.erpRefNumber) {
+      const updateTime = new Date(
+        new Date(ticket.createdAt).getTime() + 20 * 60_000,
+      ).toISOString();
+      items.push({
+        id: `demo-audit-tkt-update-${ticket.id}`,
+        entityType: "ticket",
+        entityId: ticket.id,
+        action: "TICKET_UPDATED",
+        actorEmployeeId: assignee?.id ?? adminActor.id,
+        actorNik: assignee?.nik ?? adminActor.nik,
+        actorName: assignee?.fullName ?? adminActor.fullName,
+        actorRole: assignee?.role ?? adminActor.role,
+        beforeData: { status: "open" },
+        afterData: {
+          status: ticket.status,
+          erpRefNumber: ticket.erpRefNumber,
+        },
+        createdAt: updateTime,
+      });
+    }
+
+    for (const comment of ticket.comments) {
+      const commentAuthor = EMPLOYEE_BY_ID.get(comment.authorId);
+      items.push({
+        id: `demo-audit-tkt-comment-${comment.id}`,
+        entityType: "ticket",
+        entityId: ticket.id,
+        action: "TICKET_COMMENT_ADDED",
+        actorEmployeeId: comment.authorId,
+        actorNik: commentAuthor?.nik ?? comment.authorNik,
+        actorName: commentAuthor?.fullName ?? comment.authorName,
+        actorRole: commentAuthor?.role ?? "employee",
+        beforeData: null,
+        afterData: { commentId: comment.id },
+        createdAt: comment.createdAt,
+      });
+    }
+
+    return items;
+  }
+
+  // employee
+  const emp = EMPLOYEE_BY_ID.get(entityId);
+  if (!emp) {
+    return [];
+  }
+  const joinTimestamp = `${emp.currentJoinDate}T02:00:00.000Z`;
+  const items: RawChatterAuditRecord[] = [
+    {
+      id: `demo-audit-emp-create-${emp.id}`,
+      entityType: "employees",
+      entityId: emp.id,
+      action: "EMPLOYEE_CREATE",
+      actorEmployeeId: hrActor.id,
+      actorNik: hrActor.nik,
+      actorName: hrActor.fullName,
+      actorRole: hrActor.role,
+      beforeData: null,
+      afterData: {
+        nik: emp.nik,
+        fullName: emp.fullName,
+        role: emp.role,
+        status: "active",
+      },
+      createdAt: joinTimestamp,
+    },
+  ];
+
+  if (emp.status !== "active" && emp.exitDate) {
+    items.push({
+      id: `demo-audit-emp-exit-${emp.id}`,
+      entityType: "employees",
+      entityId: emp.id,
+      action:
+        emp.status === "frozen" ? "EMPLOYEE_FREEZE" : "EMPLOYEE_OFFBOARD",
+      actorEmployeeId: hrActor.id,
+      actorNik: hrActor.nik,
+      actorName: hrActor.fullName,
+      actorRole: hrActor.role,
+      beforeData: { status: "active" },
+      afterData: { status: emp.status },
+      createdAt: `${emp.exitDate}T08:00:00.000Z`,
+    });
+  }
+
+  return items;
 }

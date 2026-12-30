@@ -5,12 +5,14 @@ import {
   ArrowRight,
   ChatCircleText,
   Check,
+  ClockCounterClockwise,
   Copy,
   Paperclip,
   PaperPlaneRight,
   Trash,
   UploadSimple,
 } from "@phosphor-icons/react/ssr";
+import type { UserRole } from "@/shared/constants/roles";
 import { formatDateTimeWib } from "@/shared/lib/format";
 import {
   Button,
@@ -23,6 +25,7 @@ import {
   Textarea,
   type ErrorSummaryItem,
 } from "@/shared/ui";
+import { RecordChatter } from "@/features/chatter/components/record-chatter";
 import { formatFileSize } from "@/features/requests/mock-data";
 import {
   computeTicketSlaStatus,
@@ -42,6 +45,7 @@ export interface TicketDetailDrawerProps {
   open: boolean;
   onClose: () => void;
   ticket: TicketItem | null;
+  actorRole: UserRole;
   assignees: TicketAssigneeOption[];
   onUpdateTicketMeta: (payload: {
     ticketId: string;
@@ -61,12 +65,16 @@ export function TicketDetailDrawer({
   open,
   onClose,
   ticket,
+  actorRole,
   assignees,
   onUpdateTicketMeta,
   onAddComment,
 }: TicketDetailDrawerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [activeTab, setActiveTab] = useState<"comments" | "chatter">(
+    "comments",
+  );
   const [status, setStatus] = useState<TicketStatus>("open");
   const [assigneeId, setAssigneeId] = useState("");
   const [erpRef, setErpRef] = useState("");
@@ -82,6 +90,7 @@ export function TicketDetailDrawer({
 
   useEffect(() => {
     if (!ticket) return;
+    setActiveTab("comments");
     setStatus(ticket.status);
     setAssigneeId(ticket.assigneeId ?? "");
     setErpRef(ticket.erpRefNumber ?? "");
@@ -390,147 +399,203 @@ export function TicketDetailDrawer({
           </div>
         </form>
 
-        {/* Thread Komentar */}
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <ChatCircleText
+        {/* Sub-Tabs: Thread Komentar vs Activity Log & Chatter */}
+        <div
+          role="tablist"
+          aria-label="Diskusi dan log aktivitas tiket"
+          className="flex flex-wrap gap-2 border-b border-slate-200 pb-3"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "comments"}
+            onClick={() => setActiveTab("comments")}
+            className={[
+              "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3.5 text-sm font-semibold transition-colors",
+              activeTab === "comments"
+                ? "border-teal-700 bg-teal-700 text-white"
+                : "border-slate-300 bg-white text-slate-800 hover:bg-teal-50",
+            ].join(" ")}
+          >
+            <ChatCircleText size={18} weight="regular" aria-hidden="true" />
+            <span>Thread Komentar</span>
+            <span className="font-mono text-xs tabular-nums opacity-85">
+              ({ticket.comments.length})
+            </span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "chatter"}
+            onClick={() => setActiveTab("chatter")}
+            className={[
+              "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3.5 text-sm font-semibold transition-colors",
+              activeTab === "chatter"
+                ? "border-teal-700 bg-teal-700 text-white"
+                : "border-slate-300 bg-white text-slate-800 hover:bg-teal-50",
+            ].join(" ")}
+          >
+            <ClockCounterClockwise
               size={18}
               weight="regular"
               aria-hidden="true"
-              className="text-teal-700"
             />
-            <h3 className="font-heading text-base font-semibold text-slate-900">
-              Thread Komentar ({ticket.comments.length})
-            </h3>
-          </div>
+            <span>Activity Log & Chatter</span>
+          </button>
+        </div>
 
-          {ticket.comments.length === 0 ? (
-            <p className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-xs text-slate-600">
-              Belum ada balasan komentar. Tambahkan pembaruan progres di bawah.
-            </p>
-          ) : (
-            <ul className="space-y-2.5">
-              {ticket.comments.map((comment) => (
-                <li
-                  key={comment.id}
-                  className="rounded-lg border border-l-[3px] border-slate-200 border-l-teal-700 bg-white p-3.5 text-sm"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-slate-900">
-                      {comment.authorName}{" "}
-                      <span className="font-mono font-normal tabular-nums text-slate-600">
-                        ({comment.authorNik} · {comment.authorDepartmentCode})
+        {activeTab === "comments" ? (
+          /* Thread Komentar */
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <ChatCircleText
+                size={18}
+                weight="regular"
+                aria-hidden="true"
+                className="text-teal-700"
+              />
+              <h3 className="font-heading text-base font-semibold text-slate-900">
+                Thread Komentar ({ticket.comments.length})
+              </h3>
+            </div>
+
+            {ticket.comments.length === 0 ? (
+              <p className="rounded-md border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-xs text-slate-600">
+                Belum ada balasan komentar. Tambahkan pembaruan progres di
+                bawah.
+              </p>
+            ) : (
+              <ul className="space-y-2.5">
+                {ticket.comments.map((comment) => (
+                  <li
+                    key={comment.id}
+                    className="rounded-lg border border-l-[3px] border-slate-200 border-l-teal-700 bg-white p-3.5 text-sm"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-slate-900">
+                        {comment.authorName}{" "}
+                        <span className="font-mono font-normal tabular-nums text-slate-600">
+                          ({comment.authorNik} · {comment.authorDepartmentCode})
+                        </span>
                       </span>
-                    </span>
-                    <span className="font-mono text-[11px] tabular-nums text-slate-500">
-                      {formatDateTimeWib(comment.createdAt)}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 leading-relaxed text-slate-800">
-                    {comment.body}
-                  </p>
-                  {comment.attachmentFileName ? (
-                    <div className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-sm border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
-                      <Paperclip
-                        size={14}
-                        weight="regular"
-                        aria-hidden="true"
-                        className="shrink-0 text-teal-700"
-                      />
-                      <span className="truncate font-mono font-medium text-slate-900">
-                        {comment.attachmentFileName}
-                      </span>
-                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-slate-500">
-                        {formatFileSize(comment.attachmentSizeBytes)}
+                      <span className="font-mono text-[11px] tabular-nums text-slate-500">
+                        {formatDateTimeWib(comment.createdAt)}
                       </span>
                     </div>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
+                    <p className="mt-1.5 leading-relaxed text-slate-800">
+                      {comment.body}
+                    </p>
+                    {comment.attachmentFileName ? (
+                      <div className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-sm border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
+                        <Paperclip
+                          size={14}
+                          weight="regular"
+                          aria-hidden="true"
+                          className="shrink-0 text-teal-700"
+                        />
+                        <span className="truncate font-mono font-medium text-slate-900">
+                          {comment.attachmentFileName}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-slate-500">
+                          {formatFileSize(comment.attachmentSizeBytes)}
+                        </span>
+                      </div>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
 
-          {/* Form Balas Komentar */}
-          <form
-            onSubmit={handleSubmitComment}
-            noValidate
-            className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4"
-          >
-            <ErrorSummary errors={commentSummary} />
-            <FormField
-              id="tkt-reply-body"
-              label="Balas Komentar"
-              error={commentError}
+            {/* Form Balas Komentar */}
+            <form
+              onSubmit={handleSubmitComment}
+              noValidate
+              className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4"
             >
-              <Textarea
+              <ErrorSummary errors={commentSummary} />
+              <FormField
                 id="tkt-reply-body"
-                value={commentBody}
-                hasError={Boolean(commentError)}
-                onChange={(e) => setCommentBody(e.target.value)}
-                placeholder="Tulis update progres, hasil pengecekan, atau konfirmasi penyelesaian..."
-                rows={3}
+                label="Balas Komentar"
+                error={commentError}
+              >
+                <Textarea
+                  id="tkt-reply-body"
+                  value={commentBody}
+                  hasError={Boolean(commentError)}
+                  onChange={(e) => setCommentBody(e.target.value)}
+                  placeholder="Tulis update progres, hasil pengecekan, atau konfirmasi penyelesaian..."
+                  rows={3}
+                />
+              </FormField>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,.pdf"
+                onChange={(e) => handleFileChange(e.target.files?.[0])}
+                className="sr-only"
               />
-            </FormField>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp,.pdf"
-              onChange={(e) => handleFileChange(e.target.files?.[0])}
-              className="sr-only"
-            />
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {commentFile ? (
-                <div className="flex min-w-0 items-center gap-2 rounded-md border border-teal-300 bg-white px-2.5 py-1.5 text-xs">
-                  <Paperclip
-                    size={14}
-                    weight="regular"
-                    aria-hidden="true"
-                    className="shrink-0 text-teal-700"
-                  />
-                  <span className="max-w-44 truncate font-mono font-medium text-slate-900">
-                    {commentFile.name}
-                  </span>
-                  <button
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {commentFile ? (
+                  <div className="flex min-w-0 items-center gap-2 rounded-md border border-teal-300 bg-white px-2.5 py-1.5 text-xs">
+                    <Paperclip
+                      size={14}
+                      weight="regular"
+                      aria-hidden="true"
+                      className="shrink-0 text-teal-700"
+                    />
+                    <span className="max-w-44 truncate font-mono font-medium text-slate-900">
+                      {commentFile.name}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Hapus lampiran komentar"
+                      onClick={() => {
+                        setCommentFile(null);
+                        if (fileInputRef.current)
+                          fileInputRef.current.value = "";
+                      }}
+                      className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-sm text-slate-600 hover:bg-slate-100 hover:text-red-700"
+                    >
+                      <Trash size={14} weight="regular" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <Button
+                    size="sm"
                     type="button"
-                    aria-label="Hapus lampiran komentar"
-                    onClick={() => {
-                      setCommentFile(null);
-                      if (fileInputRef.current) fileInputRef.current.value = "";
-                    }}
-                    className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-sm text-slate-600 hover:bg-slate-100 hover:text-red-700"
+                    variant="secondary"
+                    onClick={() => fileInputRef.current?.click()}
                   >
-                    <Trash size={14} weight="regular" aria-hidden="true" />
-                  </button>
-                </div>
-              ) : (
-                <Button
-                  size="sm"
-                  type="button"
-                  variant="secondary"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <UploadSimple
+                    <UploadSimple
+                      size={16}
+                      weight="regular"
+                      aria-hidden="true"
+                    />
+                    <span>Lampiran Foto</span>
+                  </Button>
+                )}
+
+                <Button size="sm" type="submit">
+                  <PaperPlaneRight
                     size={16}
                     weight="regular"
                     aria-hidden="true"
                   />
-                  <span>Lampiran Foto</span>
+                  <span>Kirim Balasan</span>
                 </Button>
-              )}
-
-              <Button size="sm" type="submit">
-                <PaperPlaneRight
-                  size={16}
-                  weight="regular"
-                  aria-hidden="true"
-                />
-                <span>Kirim Balasan</span>
-              </Button>
-            </div>
-          </form>
-        </section>
+              </div>
+            </form>
+          </section>
+        ) : (
+          <RecordChatter
+            entityType="ticket"
+            entityId={ticket.id}
+            actorRole={actorRole}
+          />
+        )}
       </div>
     </Drawer>
   );

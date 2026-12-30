@@ -13,7 +13,7 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { requestTypeEnum } from "@/db/schema/enums";
+import { chatterEntityTypeEnum, requestTypeEnum } from "@/db/schema/enums";
 import { departments, employees } from "@/db/schema/organization";
 
 export const systemSettings = pgTable("system_settings", {
@@ -118,3 +118,27 @@ export const announcements = pgTable("announcements", {
     .notNull()
     .defaultNow(),
 });
+
+export const recordNotes = pgTable(
+  "record_notes",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    entityType: chatterEntityTypeEnum("entity_type").notNull(),
+    entityId: uuid("entity_id").notNull(),
+    authorId: uuid("author_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "restrict" }),
+    body: text("body").notNull(),
+    isInternal: boolean("is_internal").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("idx_record_notes_entity_timeline").on(
+      table.entityType,
+      table.entityId,
+      table.createdAt,
+    ),
+  ],
+);

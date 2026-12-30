@@ -666,6 +666,7 @@ export function TicketsWorkspace({
         open={Boolean(selectedTicket)}
         onClose={() => setSelectedTicketId(null)}
         ticket={selectedTicket}
+        actorRole={actor.role}
         assignees={assignees}
         onUpdateTicketMeta={handleUpdateTicketMeta}
         onAddComment={handleAddComment}

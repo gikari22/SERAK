@@ -37,6 +37,7 @@ import { CreateRequestModal } from "@/features/requests/components/create-reques
 import { MonthlyRecapPanel } from "@/features/requests/components/monthly-recap-panel";
 import { RequestDetailModal } from "@/features/requests/components/request-detail-modal";
 import { TeamCalendarPanel } from "@/features/requests/components/team-calendar-panel";
+import { RecordChatter } from "@/features/chatter/components/record-chatter";
 import {
   ATTENDANCE_ISSUE_LABELS,
   LEAVE_SUBTYPE_LABELS,
@@ -715,6 +716,15 @@ export function RequestsWorkspace({
         onClose={() => setSelectedRequest(null)}
         request={selectedRequest}
         onCancelRequest={handleCancelRequest}
+        chatter={
+          selectedRequest ? (
+            <RecordChatter
+              entityType="request"
+              entityId={selectedRequest.id}
+              actorRole={actor.role}
+            />
+          ) : null
+        }
       />
     </div>
   );

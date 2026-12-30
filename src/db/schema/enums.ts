@@ -70,3 +70,11 @@ export const ticketStatusEnum = pgEnum("ticket_status", [
   "resolved",
   "closed",
 ]);
+
+export const chatterEntityTypeEnum = pgEnum("chatter_entity_type", [
+  "asset",
+  "asset_loan",
+  "request",
+  "ticket",
+  "employee",
+]);

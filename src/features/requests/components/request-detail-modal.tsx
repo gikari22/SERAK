@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Paperclip, WarningCircle } from "@phosphor-icons/react/ssr";
 import { formatDateTimeWib, formatDateWib } from "@/shared/lib/format";
 import { Button, Modal, StatusBadge } from "@/shared/ui";
@@ -17,6 +18,7 @@ export interface RequestDetailModalProps {
   onClose: () => void;
   request: HrRequestItem | null;
   onCancelRequest: (requestId: string) => void;
+  chatter?: ReactNode;
 }
 
 export function RequestDetailModal({
@@ -24,6 +26,7 @@ export function RequestDetailModal({
   onClose,
   request,
   onCancelRequest,
+  chatter,
 }: RequestDetailModalProps) {
   if (!request) {
     return null;
@@ -38,7 +41,7 @@ export function RequestDetailModal({
       onClose={onClose}
       title={`Detail Pengajuan (${request.requestNo})`}
       description={`${REQUEST_TYPE_LABELS[request.type]} · ${request.departmentName}`}
-      maxWidthClass="max-w-lg"
+      maxWidthClass="max-w-2xl"
       footer={
         <>
           {canCancel ? (
@@ -255,6 +258,10 @@ export function RequestDetailModal({
             ))}
           </ol>
         </div>
+
+        {chatter ? (
+          <div className="border-t border-slate-200 pt-4">{chatter}</div>
+        ) : null}
       </div>
     </Modal>
   );

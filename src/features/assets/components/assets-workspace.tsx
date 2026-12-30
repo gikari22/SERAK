@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowCounterClockwise,
+  ChatCircleText,
   CheckCircle,
   MagnifyingGlass,
   Package,
@@ -20,12 +21,14 @@ import {
   Button,
   Card,
   CardBody,
+  Drawer,
   EmptyState,
   Input,
   ResponsiveDataList,
   Select,
   StatusBadge,
 } from "@/shared/ui";
+import { RecordChatter } from "@/features/chatter/components/record-chatter";
 import {
   borrowAssetAction,
   createAssetAction,
@@ -116,6 +119,10 @@ export function AssetsWorkspace({
   const [editingAsset, setEditingAsset] = useState<AssetCatalogItem | null>(
     null,
   );
+  const [chatterAsset, setChatterAsset] = useState<AssetCatalogItem | null>(
+    null,
+  );
+  const [chatterLoan, setChatterLoan] = useState<AssetLoanRecord | null>(null);
 
   const categoryMap = useMemo(
     () => new Map(categories.map((cat) => [cat.id, cat])),
@@ -259,7 +266,7 @@ export function AssetsWorkspace({
       const nowIso = new Date().toISOString();
       if (targetAsset) {
         const simulatedLoan: AssetLoanRecord = {
-          id: `demo-loan-${Date.now()}`,
+          id: "00000000-0000-4000-8000-000000009905",
           loanNo: `PINJ/${todayIso.slice(0, 4)}/${String(loans.length + 1).padStart(4, "0")}`,
           employeeId: actor.id,
           borrowerNik: actor.nik,
@@ -418,7 +425,7 @@ export function AssetsWorkspace({
         );
       } else {
         const created: AssetCatalogItem = {
-          id: `demo-asset-${Date.now()}`,
+          id: "00000000-0000-4000-8000-000000009906",
           code: payload.code.trim().toUpperCase(),
           name: payload.name.trim(),
           categoryId: payload.categoryId || categories[0]?.id || "",
@@ -830,6 +837,18 @@ export function AssetsWorkspace({
                         <span>Edit</span>
                       </Button>
                     ) : null}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setChatterAsset(item)}
+                    >
+                      <ChatCircleText
+                        size={16}
+                        weight="regular"
+                        aria-hidden="true"
+                      />
+                      <span>Detail & Chatter</span>
+                    </Button>
                   </div>
                 );
               },
@@ -849,7 +868,6 @@ export function AssetsWorkspace({
               activeLoan &&
                 (canManageAssets || activeLoan.employeeId === actor.id),
             );
-            const hasActions = showBorrowBtn || showReturnBtn || canManageAssets;
 
             return (
               <div
@@ -884,50 +902,60 @@ export function AssetsWorkspace({
                     Dipinjam oleh <strong>{borrowerName}</strong>
                   </p>
                 ) : null}
-                {hasActions ? (
-                  <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                    {showBorrowBtn ? (
-                      <Button
-                        size="sm"
-                        fullWidth={!canManageAssets}
-                        className="flex-1"
-                        onClick={() => {
-                          setBorrowTarget(item);
-                          setIsBorrowModalOpen(true);
-                        }}
-                      >
-                        Pinjam Aset
-                      </Button>
-                    ) : null}
-                    {showReturnBtn && activeLoan ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        className="flex-1"
-                        onClick={() => setReturnTarget(activeLoan)}
-                      >
-                        Kembalikan
-                      </Button>
-                    ) : null}
-                    {canManageAssets ? (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => {
-                          setEditingAsset(item);
-                          setIsAssetModalOpen(true);
-                        }}
-                      >
-                        <PencilSimple
-                          size={16}
-                          weight="regular"
-                          aria-hidden="true"
-                        />
-                        <span>Edit</span>
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                  {showBorrowBtn ? (
+                    <Button
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => {
+                        setBorrowTarget(item);
+                        setIsBorrowModalOpen(true);
+                      }}
+                    >
+                      Pinjam Aset
+                    </Button>
+                  ) : null}
+                  {showReturnBtn && activeLoan ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      className="flex-1"
+                      onClick={() => setReturnTarget(activeLoan)}
+                    >
+                      Kembalikan
+                    </Button>
+                  ) : null}
+                  {canManageAssets ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setEditingAsset(item);
+                        setIsAssetModalOpen(true);
+                      }}
+                    >
+                      <PencilSimple
+                        size={16}
+                        weight="regular"
+                        aria-hidden="true"
+                      />
+                      <span>Edit</span>
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="flex-1"
+                    onClick={() => setChatterAsset(item)}
+                  >
+                    <ChatCircleText
+                      size={16}
+                      weight="regular"
+                      aria-hidden="true"
+                    />
+                    <span>Detail & Chatter</span>
+                  </Button>
+                </div>
               </div>
             );
           }}
@@ -1051,6 +1079,18 @@ export function AssetsWorkspace({
                     <Printer size={16} weight="regular" aria-hidden="true" />
                     <span>Bukti PDF</span>
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setChatterLoan(loan)}
+                  >
+                    <ChatCircleText
+                      size={16}
+                      weight="regular"
+                      aria-hidden="true"
+                    />
+                    <span>Detail & Chatter</span>
+                  </Button>
                 </div>
               ),
             },
@@ -1135,6 +1175,19 @@ export function AssetsWorkspace({
                     <Printer size={16} weight="regular" aria-hidden="true" />
                     <span>Preview Cetak A4</span>
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="flex-1"
+                    onClick={() => setChatterLoan(loan)}
+                  >
+                    <ChatCircleText
+                      size={16}
+                      weight="regular"
+                      aria-hidden="true"
+                    />
+                    <span>Detail & Chatter</span>
+                  </Button>
                 </div>
               </div>
             );
@@ -1188,6 +1241,175 @@ export function AssetsWorkspace({
           onSaveAsset={handleSaveAsset}
         />
       ) : null}
+
+      {/* Drawer Detail & Chatter Aset */}
+      <Drawer
+        open={Boolean(chatterAsset)}
+        onClose={() => setChatterAsset(null)}
+        title={chatterAsset?.name ?? "Detail Aset"}
+        subtitle={chatterAsset?.categoryName}
+        headerMeta={
+          chatterAsset ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs font-bold tabular-nums text-teal-700">
+                {chatterAsset.code}
+              </span>
+              {getCatalogDisplayStatus(chatterAsset) === "terlambat" ? (
+                <StatusBadge domain="loan" status="terlambat" />
+              ) : (
+                <StatusBadge
+                  domain="asset"
+                  status={getCatalogDisplayStatus(chatterAsset)}
+                />
+              )}
+            </div>
+          ) : null
+        }
+        maxWidthClass="max-w-2xl"
+      >
+        {chatterAsset ? (
+          <div className="space-y-5">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <dt className="label-micro text-slate-500">Kode Aset ERP</dt>
+                  <dd className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
+                    {chatterAsset.code}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="label-micro text-slate-500">Kategori</dt>
+                  <dd className="mt-0.5 font-semibold text-slate-900">
+                    {chatterAsset.categoryName}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="label-micro text-slate-500">
+                    Tarif Denda Keterlambatan
+                  </dt>
+                  <dd className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
+                    {formatRupiah(
+                      categoryMap.get(chatterAsset.categoryId)
+                        ?.dailyFineOverride ?? globalPolicy.defaultDailyFine,
+                    )}
+                    /hari
+                  </dd>
+                </div>
+                <div>
+                  <dt className="label-micro text-slate-500">
+                    Peminjam Aktif Saat Ini
+                  </dt>
+                  <dd className="mt-0.5 font-semibold text-slate-900">
+                    {chatterAsset.currentBorrowerName ??
+                      activeLoanByAssetId.get(chatterAsset.id)?.borrowerName ??
+                      "Tidak sedang dipinjam"}
+                  </dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="label-micro text-slate-500">
+                    Catatan Kondisi Fisik
+                  </dt>
+                  <dd className="mt-0.5 text-slate-800">
+                    {chatterAsset.conditionNote ??
+                      "Tidak ada catatan kondisi khusus."}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <RecordChatter
+              entityType="asset"
+              entityId={chatterAsset.id}
+              actorRole={actor.role}
+            />
+          </div>
+        ) : null}
+      </Drawer>
+
+      {/* Drawer Detail & Chatter Pinjaman Aset */}
+      <Drawer
+        open={Boolean(chatterLoan)}
+        onClose={() => setChatterLoan(null)}
+        title={chatterLoan ? chatterLoan.assetName : "Detail Peminjaman"}
+        subtitle={
+          chatterLoan
+            ? `${chatterLoan.assetCode} · Peminjam: ${chatterLoan.borrowerName} (${chatterLoan.borrowerNik})`
+            : undefined
+        }
+        headerMeta={
+          chatterLoan ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs font-bold tabular-nums text-teal-700">
+                {chatterLoan.loanNo}
+              </span>
+              <StatusBadge
+                domain="loan"
+                status={
+                  isLoanOverdue(chatterLoan) ? "terlambat" : chatterLoan.status
+                }
+              />
+            </div>
+          ) : null
+        }
+        maxWidthClass="max-w-2xl"
+      >
+        {chatterLoan ? (
+          <div className="space-y-5">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <dt className="label-micro text-slate-500">
+                    Tanggal Pinjam
+                  </dt>
+                  <dd className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
+                    {formatDateWib(chatterLoan.dateBorrow)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="label-micro text-slate-500">Jatuh Tempo</dt>
+                  <dd className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
+                    {formatDateWib(chatterLoan.dateDue)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="label-micro text-slate-500">
+                    Tanggal Dikembalikan
+                  </dt>
+                  <dd className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
+                    {chatterLoan.dateReturn
+                      ? formatDateWib(chatterLoan.dateReturn)
+                      : "Belum dikembalikan"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="label-micro text-slate-500">
+                    Dikonfirmasi Oleh
+                  </dt>
+                  <dd className="mt-0.5 font-semibold text-slate-900">
+                    {chatterLoan.confirmedByName ?? "Menunggu konfirmasi GA"}
+                  </dd>
+                </div>
+                {chatterLoan.notes ? (
+                  <div className="sm:col-span-2">
+                    <dt className="label-micro text-slate-500">
+                      Keperluan / Catatan Pinjaman
+                    </dt>
+                    <dd className="mt-0.5 text-slate-800">
+                      {chatterLoan.notes}
+                    </dd>
+                  </div>
+                ) : null}
+              </dl>
+            </div>
+
+            <RecordChatter
+              entityType="asset_loan"
+              entityId={chatterLoan.id}
+              actorRole={actor.role}
+            />
+          </div>
+        ) : null}
+      </Drawer>
     </div>
   );
 }
