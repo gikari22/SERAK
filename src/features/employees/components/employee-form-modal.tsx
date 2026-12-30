@@ -6,6 +6,7 @@ import {
   EMPLOYMENT_CONTRACT_TYPES,
 } from "@/shared/constants/defaults";
 import type { UserRole } from "@/shared/constants/roles";
+import { isDemoMode } from "@/shared/lib/demo";
 import { ROLE_LABELS } from "@/shared/lib/format";
 import {
   Button,
@@ -36,6 +37,7 @@ export function EmployeeFormModal({
   departments,
   approvers,
   editing,
+  onDemoSuccess,
 }: {
   open: boolean;
   onClose: () => void;
@@ -43,6 +45,7 @@ export function EmployeeFormModal({
   departments: DepartmentOption[];
   approvers: ApproverOption[];
   editing?: EmployeeDetailBundle["employee"] | null;
+  onDemoSuccess?: (formData: FormData, message: string) => void;
 }) {
   const boundAction = editing
     ? updateEmployeeAction.bind(null, editing.id)
@@ -52,6 +55,9 @@ export function EmployeeFormModal({
     async (prev: EmployeeActionState, formData: FormData) => {
       const result = await boundAction(prev, formData);
       if (result.success) {
+        if (isDemoMode() && onDemoSuccess) {
+          onDemoSuccess(formData, result.success);
+        }
         onClose();
       }
       return result;

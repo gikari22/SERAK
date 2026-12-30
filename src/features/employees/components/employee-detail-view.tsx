@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  CheckCircle,
   Key,
   PencilSimple,
   Prohibit,
@@ -35,9 +36,9 @@ import type {
 } from "@/features/employees/types";
 
 const CONTRACT_BADGE_STYLE: Record<EmploymentContractType, string> = {
-  harian_lepas: "border-amber-400 bg-amber-50 text-amber-900",
-  pkwt: "border-sky-400 bg-sky-50 text-sky-900",
-  pkwtt: "border-emerald-400 bg-emerald-50 text-emerald-900",
+  harian_lepas: "border-amber-200 bg-amber-50 text-amber-800",
+  pkwt: "border-sky-200 bg-sky-50 text-sky-800",
+  pkwtt: "border-indigo-200 bg-indigo-50 text-indigo-800",
 };
 
 export function EmployeeDetailView({
@@ -57,14 +58,77 @@ export function EmployeeDetailView({
   const [resetOpen, setResetOpen] = useState(false);
   const [offboardOpen, setOffboardOpen] = useState(false);
   const [rehireOpen, setRehireOpen] = useState(false);
+  const [currentEmployee, setCurrentEmployee] = useState(detail.employee);
+  const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
 
-  const { employee, histories, workload, trackRecord } = detail;
+  useEffect(() => {
+    setCurrentEmployee(detail.employee);
+  }, [detail.employee]);
+
+  function handleDemoUpdateEmployee(formData: FormData, message: string) {
+    const deptId = String(formData.get("departmentId") ?? "");
+    const dept = departments.find((d) => d.id === deptId);
+    const mgrId = String(formData.get("managerId") ?? "").trim() || null;
+    const mgr = mgrId ? approvers.find((a) => a.id === mgrId) : null;
+    const rawEmail = String(formData.get("email") ?? "").trim();
+    const rawPhone = String(formData.get("phone") ?? "").trim();
+    const rawErp = String(formData.get("erpEmployeeId") ?? "").trim();
+    const rawHrNotes = String(formData.get("hrNotes") ?? "").trim();
+    const rawRole = String(formData.get("role") ?? currentEmployee.role) as UserRole;
+    const rawContract = String(
+      formData.get("contractType") ?? currentEmployee.contractType,
+    ) as EmploymentContractType;
+
+    setCurrentEmployee((prev) => ({
+      ...prev,
+      erpEmployeeId: rawErp || null,
+      fullName: String(formData.get("fullName") ?? prev.fullName).trim(),
+      email: rawEmail ? rawEmail.toLowerCase() : null,
+      phone: rawPhone || null,
+      departmentId: deptId || prev.departmentId,
+      departmentCode: dept?.code ?? prev.departmentCode,
+      departmentName: dept?.name ?? prev.departmentName,
+      managerId: mgrId,
+      managerName: mgr?.fullName ?? null,
+      role: rawRole,
+      contractType: rawContract,
+      hrNotes: rawHrNotes || null,
+    }));
+    setFeedbackBanner(message);
+  }
+
+  const { histories, workload, trackRecord } = detail;
+  const employee = currentEmployee;
   const canManageTarget = actorRole === "admin" || employee.role !== "admin";
   const isSelf = actorId === employee.id;
   const replacementCandidates = approvers.filter((a) => a.id !== employee.id);
 
   return (
     <div className="space-y-6">
+      {feedbackBanner ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-[3px] border-emerald-300 border-l-emerald-700 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle
+              size={18}
+              weight="regular"
+              aria-hidden="true"
+              className="shrink-0 text-emerald-700"
+            />
+            <span>{feedbackBanner}</span>
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setFeedbackBanner(null)}
+          >
+            Tutup
+          </Button>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <Link
@@ -345,6 +409,7 @@ export function EmployeeDetailView({
         departments={departments}
         approvers={approvers}
         editing={employee}
+        onDemoSuccess={handleDemoUpdateEmployee}
       />
       <ResetPasswordModal
         open={resetOpen}

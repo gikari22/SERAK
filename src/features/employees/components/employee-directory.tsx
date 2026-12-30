@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MagnifyingGlass, Plus } from "@phosphor-icons/react/ssr";
+import { CheckCircle, MagnifyingGlass, Plus } from "@phosphor-icons/react/ssr";
 import {
   CONTRACT_TYPE_LABELS,
   type EmploymentContractType,
@@ -33,9 +33,9 @@ const STATUS_ACCENT: Record<string, string> = {
 };
 
 const CONTRACT_BADGE_STYLE: Record<EmploymentContractType, string> = {
-  harian_lepas: "border-amber-400 bg-amber-50 text-amber-900",
-  pkwt: "border-sky-400 bg-sky-50 text-sky-900",
-  pkwtt: "border-emerald-400 bg-emerald-50 text-emerald-900",
+  harian_lepas: "border-amber-200 bg-amber-50 text-amber-800",
+  pkwt: "border-sky-200 bg-sky-50 text-sky-800",
+  pkwtt: "border-indigo-200 bg-indigo-50 text-indigo-800",
 };
 
 function ContractBadge({ contractType }: { contractType: EmploymentContractType }) {
@@ -69,10 +69,55 @@ export function EmployeeDirectory({
   initialDepartmentId: string;
 }) {
   const router = useRouter();
+  const [employeeList, setEmployeeList] =
+    useState<EmployeeListItem[]>(employees);
   const [search, setSearch] = useState(initialSearch);
   const [status, setStatus] = useState<string>(initialStatus);
   const [departmentId, setDepartmentId] = useState(initialDepartmentId);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    setEmployeeList(employees);
+  }, [employees]);
+
+  function handleDemoCreateEmployee(formData: FormData, message: string) {
+    const deptId = String(formData.get("departmentId") ?? "");
+    const dept = departments.find((d) => d.id === deptId);
+    const mgrId = String(formData.get("managerId") ?? "").trim() || null;
+    const mgr = mgrId ? approvers.find((a) => a.id === mgrId) : null;
+    const rawEmail = String(formData.get("email") ?? "").trim();
+    const rawPhone = String(formData.get("phone") ?? "").trim();
+    const rawRole = String(formData.get("role") ?? "employee") as UserRole;
+    const rawContract = String(
+      formData.get("contractType") ?? "pkwt",
+    ) as EmploymentContractType;
+
+    const newEmployee: EmployeeListItem = {
+      id: `demo-emp-${Date.now()}`,
+      nik: String(formData.get("nik") ?? "").trim().toUpperCase(),
+      fullName: String(formData.get("fullName") ?? "").trim(),
+      email: rawEmail ? rawEmail.toLowerCase() : null,
+      phone: rawPhone || null,
+      departmentId: deptId,
+      departmentCode: dept?.code ?? "-",
+      departmentName: dept?.name ?? "-",
+      managerId: mgrId,
+      managerName: mgr?.fullName ?? null,
+      role: rawRole,
+      status: "active",
+      contractType: rawContract,
+      mustChangePassword: true,
+      rehireEligible: null,
+      currentJoinDate:
+        String(formData.get("currentJoinDate") ?? "").trim() ||
+        new Date().toISOString().slice(0, 10),
+      exitDate: null,
+    };
+
+    setEmployeeList((prev) => [newEmployee, ...prev]);
+    setFeedbackBanner(message);
+  }
 
   function applyFilters(next?: {
     search?: string;
@@ -92,6 +137,30 @@ export function EmployeeDirectory({
 
   return (
     <div className="space-y-4">
+      {feedbackBanner ? (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-[3px] border-emerald-300 border-l-emerald-700 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle
+              size={18}
+              weight="regular"
+              aria-hidden="true"
+              className="shrink-0 text-emerald-700"
+            />
+            <span>{feedbackBanner}</span>
+          </div>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setFeedbackBanner(null)}
+          >
+            Tutup
+          </Button>
+        </div>
+      ) : null}
+
       {/* Toolbar */}
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 md:flex-row md:items-end">
         <form
@@ -165,7 +234,7 @@ export function EmployeeDirectory({
 
       {/* Directory List */}
       <ResponsiveDataList
-        items={employees}
+        items={employeeList}
         keyExtractor={(item) => item.id}
         emptyState={
           <EmptyState
@@ -280,6 +349,7 @@ export function EmployeeDirectory({
         actorRole={actorRole}
         departments={departments}
         approvers={approvers}
+        onDemoSuccess={handleDemoCreateEmployee}
       />
     </div>
   );

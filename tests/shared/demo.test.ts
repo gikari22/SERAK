@@ -238,7 +238,14 @@ describe("shared/lib/demo & sandbox mode", () => {
     }
 
     // Employees, assets, loans
-    expect(DEMO_EMPLOYEES.length).toBeGreaterThanOrEqual(8);
+    expect(DEMO_EMPLOYEES.length).toBeGreaterThanOrEqual(14);
+    const contractTypes = new Set(DEMO_EMPLOYEES.map((e) => e.contractType));
+    expect(Array.from(contractTypes)).toEqual(
+      expect.arrayContaining(["pkwtt", "pkwt", "harian_lepas"]),
+    );
+    expect(DEMO_EMPLOYEES.map((e) => e.nik)).toEqual(
+      expect.arrayContaining(["HL001", "HL002"]),
+    );
     expect(DEMO_ASSET_CATEGORIES.length).toBeGreaterThanOrEqual(3);
     expect(DEMO_ASSETS.length).toBeGreaterThanOrEqual(6);
     expect(DEMO_ASSET_LOANS.length).toBeGreaterThanOrEqual(4);

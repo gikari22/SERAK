@@ -15,6 +15,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react/ssr";
 import type { HrCompensationPolicySetting } from "@/shared/constants/defaults";
+import { isDemoMode } from "@/shared/lib/demo";
 import { formatDateWib } from "@/shared/lib/format";
 import { explainAnnualLeaveStatus } from "@/shared/lib/hr-rules";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
@@ -222,6 +223,61 @@ export function RequestsWorkspace({
       result.message ??
         `Pengajuan ${result.data.requestNo} (${REQUEST_TYPE_LABELS[data.type]}) berhasil dikirim.`,
     );
+    if (isDemoMode()) {
+      const nowIso = new Date().toISOString();
+      const simulatedPayload: RequestPayload =
+        data.payload.kind === "overtime"
+          ? {
+              ...data.payload,
+              contractTypeSnapshot: actorProfile.contractType,
+              estimatedHourlyRate:
+                hrPolicy.byContractType[actorProfile.contractType]
+                  .overtimeHourlyRate,
+              estimatedOvertimePay: Math.round(
+                data.payload.durationHours *
+                  hrPolicy.byContractType[actorProfile.contractType]
+                    .overtimeHourlyRate,
+              ),
+            }
+          : data.payload;
+      const simulated: HrRequestItem = {
+        id: result.data.id,
+        requestNo: result.data.requestNo,
+        type: data.type,
+        requesterId: actor.id,
+        requesterNik: actor.nik,
+        requesterName: actor.fullName,
+        departmentId: actor.departmentId,
+        departmentName: actorProfile.departmentName,
+        currentLeadName: null,
+        status: result.data.status as RequestStatus,
+        submittedAt: nowIso,
+        leadWarningAt: null,
+        leadDeadlineAt: null,
+        isNearDeadline: false,
+        escalatedFromLead: false,
+        escalatedAt: null,
+        payload: simulatedPayload,
+        attachmentFileName: data.attachmentFileName,
+        attachmentSizeBytes: data.attachmentSizeBytes,
+        rejectReason: null,
+        approvalHistory: [
+          {
+            id: `demo-appr-${Date.now()}`,
+            stepLevel: 1,
+            actorName: actor.fullName,
+            actorRoleLabel: "Karyawan",
+            action: "submit",
+            note: "Pengajuan dikirim (simulasi mode demo).",
+            createdAt: nowIso,
+          },
+        ],
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      setRequests((prev) => [simulated, ...prev]);
+      return;
+    }
     router.refresh();
   }
 
@@ -240,6 +296,20 @@ export function RequestsWorkspace({
       result.message ??
         `Pengajuan ${result.data.requestNo} telah dibatalkan.`,
     );
+    if (isDemoMode()) {
+      setRequests((prev) =>
+        prev.map((item) =>
+          item.id === requestId
+            ? {
+                ...item,
+                status: "cancelled",
+                updatedAt: new Date().toISOString(),
+              }
+            : item,
+        ),
+      );
+      return;
+    }
     router.refresh();
   }
 

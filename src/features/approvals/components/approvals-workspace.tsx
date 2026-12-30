@@ -14,6 +14,7 @@ import {
   WarningCircle,
   X,
 } from "@phosphor-icons/react/ssr";
+import { isDemoMode } from "@/shared/lib/demo";
 import { formatDateTimeWib, formatDateWib } from "@/shared/lib/format";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
 import {
@@ -39,7 +40,7 @@ import type {
   DelegateCandidate,
 } from "@/features/approvals/types";
 import { REQUEST_TYPE_LABELS } from "@/features/requests/mock-data";
-import type { RequestType } from "@/features/requests/types";
+import type { RequestStatus, RequestType } from "@/features/requests/types";
 
 function getApprovalCardAccent(item: ApprovalQueueItem): string {
   if (item.escalatedFromLead && item.status === "pending_hr") {
@@ -174,6 +175,22 @@ export function ApprovalsWorkspace({
           ? `${result.data.requestNo} disetujui tahap 1 dan diteruskan ke antrean HR.`
           : `${result.data.requestNo} disetujui final.`),
     );
+    if (isDemoMode()) {
+      const nowIso = new Date().toISOString();
+      setItems((prev) =>
+        prev.map((row) =>
+          row.id === item.id
+            ? {
+                ...row,
+                status: result.data.status as RequestStatus,
+                lastDecisionBy: actor.fullName,
+                lastDecisionAt: nowIso,
+              }
+            : row,
+        ),
+      );
+      return;
+    }
     router.refresh();
   }
 
@@ -192,6 +209,24 @@ export function ApprovalsWorkspace({
       result.message ??
         `${result.data.requestNo} ditolak dengan alasan tercatat.`,
     );
+    if (isDemoMode()) {
+      const nowIso = new Date().toISOString();
+      setItems((prev) =>
+        prev.map((row) =>
+          row.id === requestId
+            ? {
+                ...row,
+                status: "rejected",
+                rejectReason: reason,
+                lastDecisionBy: actor.fullName,
+                lastDecisionAt: nowIso,
+                lastDecisionNote: reason,
+              }
+            : row,
+        ),
+      );
+      return;
+    }
     router.refresh();
   }
 
@@ -213,6 +248,29 @@ export function ApprovalsWorkspace({
       result.message ??
         `Delegasi approver kepada ${result.data.delegateName} (${result.data.delegateNik}) aktif sampai ${formatDateWib(payload.endDate)}.`,
     );
+    if (isDemoMode()) {
+      const candidate = delegateCandidates.find(
+        (c) => c.id === payload.delegateId,
+      );
+      const simulated: ApproverDelegationRecord = {
+        id: result.data.id,
+        leadId: actor.id,
+        leadNik: actor.nik,
+        leadName: actor.fullName,
+        delegateId: payload.delegateId,
+        delegateNik: result.data.delegateNik,
+        delegateName: result.data.delegateName,
+        departmentName: candidate
+          ? `${candidate.departmentName} (${candidate.departmentCode})`
+          : "-",
+        startDate: payload.startDate,
+        endDate: payload.endDate,
+        isActive: true,
+        createdAt: new Date().toISOString(),
+      };
+      setDelegations((prev) => [simulated, ...prev]);
+      return;
+    }
     router.refresh();
   }
 
@@ -229,6 +287,14 @@ export function ApprovalsWorkspace({
     setFeedbackBanner(
       result.message ?? "Delegasi approver sementara telah diakhiri.",
     );
+    if (isDemoMode()) {
+      setDelegations((prev) =>
+        prev.map((d) =>
+          d.id === delegationId ? { ...d, isActive: false } : d,
+        ),
+      );
+      return;
+    }
     router.refresh();
   }
 

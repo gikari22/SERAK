@@ -11,6 +11,7 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react/ssr";
 import type { TicketSlaHoursSetting } from "@/shared/constants/defaults";
+import { isDemoMode } from "@/shared/lib/demo";
 import { formatDateTimeWib } from "@/shared/lib/format";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
 import {
@@ -164,6 +165,48 @@ export function TicketsWorkspace({
       result.message ??
         `Tiket baru ${result.data.ticketNo} berhasil dibuat (target SLA ${slaHours[payload.priority]} jam).`,
     );
+    if (isDemoMode()) {
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const targetDept = departments.find(
+        (d) => d.id === payload.targetDepartmentId,
+      );
+      const sourceDept = departments.find((d) => d.id === actor.departmentId);
+      const slaDueAt = new Date(
+        now.getTime() + slaHours[payload.priority] * 3600_000,
+      ).toISOString();
+      const simulated: TicketItem = {
+        id: result.data.id,
+        ticketNo: result.data.ticketNo,
+        reporterId: actor.id,
+        reporterNik: actor.nik,
+        reporterName: actor.fullName,
+        sourceDepartmentCode: sourceDept?.code ?? "-",
+        sourceDepartmentName: sourceDept?.name ?? "-",
+        targetDepartmentId: payload.targetDepartmentId,
+        targetDepartmentCode: targetDept?.code ?? "-",
+        targetDepartmentName: targetDept?.name ?? "-",
+        assigneeId: null,
+        assigneeNik: null,
+        assigneeName: null,
+        category: payload.category,
+        priority: payload.priority,
+        status: "open",
+        title: payload.title,
+        description: payload.description,
+        attachmentFileName: payload.attachmentFileName,
+        attachmentSizeBytes: payload.attachmentSizeBytes,
+        erpRefNumber: payload.erpRefNumber,
+        slaDueAt,
+        resolvedAt: null,
+        closedAt: null,
+        comments: [],
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      };
+      setTickets((prev) => [simulated, ...prev]);
+      return;
+    }
     router.refresh();
   }
 
@@ -185,6 +228,31 @@ export function TicketsWorkspace({
     setFeedbackBanner(
       result.message ?? `Tiket ${result.data.ticketNo} berhasil diperbarui.`,
     );
+    if (isDemoMode()) {
+      const nowIso = new Date().toISOString();
+      const assignee = payload.assigneeId
+        ? assignees.find((a) => a.id === payload.assigneeId)
+        : null;
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === payload.ticketId
+            ? {
+                ...t,
+                status: payload.status,
+                assigneeId: payload.assigneeId,
+                assigneeNik: assignee?.nik ?? null,
+                assigneeName: assignee?.fullName ?? null,
+                erpRefNumber: payload.erpRefNumber,
+                resolvedAt:
+                  payload.status === "resolved" ? nowIso : t.resolvedAt,
+                closedAt: payload.status === "closed" ? nowIso : t.closedAt,
+                updatedAt: nowIso,
+              }
+            : t,
+        ),
+      );
+      return;
+    }
     router.refresh();
   }
 
@@ -207,6 +275,37 @@ export function TicketsWorkspace({
 
     if (result.message) {
       setFeedbackBanner(result.message);
+    }
+
+    if (isDemoMode()) {
+      const nowIso = new Date().toISOString();
+      const sourceDept = departments.find((d) => d.id === actor.departmentId);
+      setTickets((prev) =>
+        prev.map((t) =>
+          t.id === payload.ticketId
+            ? {
+                ...t,
+                comments: [
+                  ...t.comments,
+                  {
+                    id: `demo-comment-${Date.now()}`,
+                    ticketId: payload.ticketId,
+                    authorId: actor.id,
+                    authorNik: actor.nik,
+                    authorName: actor.fullName,
+                    authorDepartmentCode: sourceDept?.code ?? "-",
+                    body: payload.body,
+                    attachmentFileName: payload.attachmentFileName,
+                    attachmentSizeBytes: payload.attachmentSizeBytes,
+                    createdAt: nowIso,
+                  },
+                ],
+                updatedAt: nowIso,
+              }
+            : t,
+        ),
+      );
+      return;
     }
 
     router.refresh();

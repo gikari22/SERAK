@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowCounterClockwise,
@@ -13,6 +13,7 @@ import {
   WarningOctagon,
 } from "@phosphor-icons/react/ssr";
 import type { AssetLoanPolicySetting } from "@/shared/constants/defaults";
+import { isDemoMode } from "@/shared/lib/demo";
 import { formatDateWib, formatRupiah } from "@/shared/lib/format";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
 import {
@@ -65,8 +66,8 @@ const LOAN_CARD_ACCENT: Record<string, string> = {
 export function AssetsWorkspace({
   actor,
   categories,
-  assets,
-  loans,
+  assets: initialAssets,
+  loans: initialLoans,
   globalPolicy,
   todayIso,
 }: {
@@ -79,6 +80,17 @@ export function AssetsWorkspace({
 }) {
   const router = useRouter();
   const canManageAssets = actor.role === "hr_ga" || actor.role === "admin";
+
+  const [assets, setAssets] = useState<AssetCatalogItem[]>(initialAssets);
+  const [loans, setLoans] = useState<AssetLoanRecord[]>(initialLoans);
+
+  useEffect(() => {
+    setAssets(initialAssets);
+  }, [initialAssets]);
+
+  useEffect(() => {
+    setLoans(initialLoans);
+  }, [initialLoans]);
 
   const [tab, setTab] = useState<AssetsTab>("catalog");
   const [search, setSearch] = useState("");
@@ -242,6 +254,52 @@ export function AssetsWorkspace({
     setBorrowTarget(null);
     setFeedbackBanner(res.message);
     setTab("loans");
+    if (isDemoMode()) {
+      const targetAsset = assets.find((a) => a.id === payload.assetId);
+      const nowIso = new Date().toISOString();
+      if (targetAsset) {
+        const simulatedLoan: AssetLoanRecord = {
+          id: `demo-loan-${Date.now()}`,
+          loanNo: `PINJ/${todayIso.slice(0, 4)}/${String(loans.length + 1).padStart(4, "0")}`,
+          employeeId: actor.id,
+          borrowerNik: actor.nik,
+          borrowerName: actor.fullName,
+          borrowerDepartment: "-",
+          assetId: targetAsset.id,
+          assetCode: targetAsset.code,
+          assetName: targetAsset.name,
+          categoryId: targetAsset.categoryId,
+          categoryName: targetAsset.categoryName,
+          dateBorrow: payload.dateBorrow,
+          dateDue: payload.dateDue,
+          dateReturn: null,
+          returnedAt: null,
+          status: "dipinjam",
+          notes: payload.notes || null,
+          dailyFineSnapshot: null,
+          lateDaysSnapshot: null,
+          fineAmountSnapshot: null,
+          confirmedByName: actor.fullName,
+          returnedByName: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        setLoans((prev) => [simulatedLoan, ...prev]);
+        setAssets((prev) =>
+          prev.map((a) =>
+            a.id === targetAsset.id
+              ? {
+                  ...a,
+                  status: "dipinjam",
+                  currentBorrowerName: actor.fullName,
+                  updatedAt: nowIso,
+                }
+              : a,
+          ),
+        );
+      }
+      return;
+    }
     router.refresh();
   }
 
@@ -267,6 +325,43 @@ export function AssetsWorkspace({
       return;
     }
     setFeedbackBanner(res.message);
+    if (isDemoMode()) {
+      const nowIso = new Date().toISOString();
+      const targetLoan = loans.find((l) => l.id === payload.loanId);
+      setLoans((prev) =>
+        prev.map((l) =>
+          l.id === payload.loanId
+            ? {
+                ...l,
+                status: "dikembalikan",
+                dateReturn: payload.dateReturn,
+                returnedAt: nowIso,
+                dailyFineSnapshot: payload.dailyFineSnapshot,
+                lateDaysSnapshot: payload.lateDaysSnapshot,
+                fineAmountSnapshot: payload.fineAmountSnapshot,
+                returnedByName: actor.fullName,
+                updatedAt: nowIso,
+              }
+            : l,
+        ),
+      );
+      if (targetLoan) {
+        setAssets((prev) =>
+          prev.map((a) =>
+            a.id === targetLoan.assetId
+              ? {
+                  ...a,
+                  status: payload.markDamaged ? "rusak" : "tersedia",
+                  currentBorrowerName: null,
+                  conditionNote: payload.conditionNote || a.conditionNote,
+                  updatedAt: nowIso,
+                }
+              : a,
+          ),
+        );
+      }
+      return;
+    }
     router.refresh();
   }
 
@@ -300,6 +395,44 @@ export function AssetsWorkspace({
       return;
     }
     setFeedbackBanner(res.message);
+    if (isDemoMode()) {
+      const nowIso = new Date().toISOString();
+      const cat = categoryMap.get(payload.categoryId);
+      if (payload.id) {
+        setAssets((prev) =>
+          prev.map((a) =>
+            a.id === payload.id
+              ? {
+                  ...a,
+                  code: payload.code.trim().toUpperCase(),
+                  name: payload.name.trim(),
+                  categoryId: payload.categoryId || a.categoryId,
+                  categoryName: cat?.name ?? a.categoryName,
+                  status:
+                    payload.status === "dipinjam" ? a.status : payload.status,
+                  conditionNote: payload.conditionNote || null,
+                  updatedAt: nowIso,
+                }
+              : a,
+          ),
+        );
+      } else {
+        const created: AssetCatalogItem = {
+          id: `demo-asset-${Date.now()}`,
+          code: payload.code.trim().toUpperCase(),
+          name: payload.name.trim(),
+          categoryId: payload.categoryId || categories[0]?.id || "",
+          categoryName: cat?.name ?? "Umum",
+          status: "tersedia",
+          conditionNote: payload.conditionNote || null,
+          currentBorrowerName: null,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        };
+        setAssets((prev) => [created, ...prev]);
+      }
+      return;
+    }
     router.refresh();
   }
 
