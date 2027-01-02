@@ -33,6 +33,7 @@ import {
   StatusBadge,
 } from "@/shared/ui";
 import { RecordChatter } from "@/features/chatter/components/record-chatter";
+import { useEnabledModules } from "@/features/feature-flags/context";
 import { EmployeeFormModal } from "@/features/employees/components/employee-form-modal";
 import { OffboardingModal } from "@/features/employees/components/offboarding-modal";
 import { RehireModal } from "@/features/employees/components/rehire-modal";
@@ -64,6 +65,7 @@ export function EmployeeDetailView({
   approvers: ApproverOption[];
 }) {
   const router = useRouter();
+  const { chatter: chatterEnabled } = useEnabledModules();
   const [editOpen, setEditOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [offboardOpen, setOffboardOpen] = useState(false);
@@ -637,15 +639,17 @@ export function EmployeeDetailView({
       </Card>
 
       {/* Activity Log & Record Chatter Karyawan */}
-      <Card>
-        <CardBody>
-          <RecordChatter
-            entityType="employee"
-            entityId={employee.id}
-            actorRole={actorRole}
-          />
-        </CardBody>
-      </Card>
+      {chatterEnabled ? (
+        <Card>
+          <CardBody>
+            <RecordChatter
+              entityType="employee"
+              entityId={employee.id}
+              actorRole={actorRole}
+            />
+          </CardBody>
+        </Card>
+      ) : null}
 
       <EmployeeFormModal
         open={editOpen}

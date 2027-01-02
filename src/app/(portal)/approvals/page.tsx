@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { ForbiddenError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { enforcePageModuleEnabled } from "@/features/feature-flags/guard";
 import {
   listApprovalDepartments,
   listApprovalQueue,
@@ -28,6 +29,8 @@ export default async function ApprovalsPage() {
   if (forbidden || !actor) {
     redirect("/dashboard");
   }
+
+  await enforcePageModuleEnabled("approvals");
 
   const [initialItems, initialDelegations, delegateCandidates, departments] =
     await Promise.all([

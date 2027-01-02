@@ -28,6 +28,7 @@ import {
   type ErrorSummaryItem,
 } from "@/shared/ui";
 import { RecordChatter } from "@/features/chatter/components/record-chatter";
+import { useEnabledModules } from "@/features/feature-flags/context";
 import { formatFileSize } from "@/features/requests/mock-data";
 import {
   computeTicketSlaStatus,
@@ -72,6 +73,7 @@ export function TicketDetailDrawer({
   onUpdateTicketMeta,
   onAddComment,
 }: TicketDetailDrawerProps) {
+  const { chatter: chatterEnabled } = useEnabledModules();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [activeTab, setActiveTab] = useState<"comments" | "chatter">(
@@ -429,52 +431,54 @@ export function TicketDetailDrawer({
         </form>
 
         {/* Sub-Tabs: Thread Komentar vs Activity Log & Chatter */}
-        <div
-          role="tablist"
-          aria-label="Diskusi dan log aktivitas tiket"
-          className="flex flex-wrap gap-2 border-b border-slate-200 pb-3"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "comments"}
-            onClick={() => setActiveTab("comments")}
-            className={[
-              "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3.5 text-sm font-semibold transition-colors",
-              activeTab === "comments"
-                ? "border-teal-700 bg-teal-700 text-white"
-                : "border-slate-300 bg-white text-slate-800 hover:bg-teal-50",
-            ].join(" ")}
+        {chatterEnabled ? (
+          <div
+            role="tablist"
+            aria-label="Diskusi dan log aktivitas tiket"
+            className="flex flex-wrap gap-2 border-b border-slate-200 pb-3"
           >
-            <ChatCircleText size={18} weight="regular" aria-hidden="true" />
-            <span>Thread Komentar</span>
-            <span className="font-mono text-xs tabular-nums opacity-85">
-              ({ticket.comments.length})
-            </span>
-          </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "comments"}
+              onClick={() => setActiveTab("comments")}
+              className={[
+                "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3.5 text-sm font-semibold transition-colors",
+                activeTab === "comments"
+                  ? "border-teal-700 bg-teal-700 text-white"
+                  : "border-slate-300 bg-white text-slate-800 hover:bg-teal-50",
+              ].join(" ")}
+            >
+              <ChatCircleText size={18} weight="regular" aria-hidden="true" />
+              <span>Thread Komentar</span>
+              <span className="font-mono text-xs tabular-nums opacity-85">
+                ({ticket.comments.length})
+              </span>
+            </button>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "chatter"}
-            onClick={() => setActiveTab("chatter")}
-            className={[
-              "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3.5 text-sm font-semibold transition-colors",
-              activeTab === "chatter"
-                ? "border-teal-700 bg-teal-700 text-white"
-                : "border-slate-300 bg-white text-slate-800 hover:bg-teal-50",
-            ].join(" ")}
-          >
-            <ClockCounterClockwise
-              size={18}
-              weight="regular"
-              aria-hidden="true"
-            />
-            <span>Activity Log & Chatter</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "chatter"}
+              onClick={() => setActiveTab("chatter")}
+              className={[
+                "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-3.5 text-sm font-semibold transition-colors",
+                activeTab === "chatter"
+                  ? "border-teal-700 bg-teal-700 text-white"
+                  : "border-slate-300 bg-white text-slate-800 hover:bg-teal-50",
+              ].join(" ")}
+            >
+              <ClockCounterClockwise
+                size={18}
+                weight="regular"
+                aria-hidden="true"
+              />
+              <span>Activity Log & Chatter</span>
+            </button>
+          </div>
+        ) : null}
 
-        {activeTab === "comments" ? (
+        {!chatterEnabled || activeTab === "comments" ? (
           /* Thread Komentar */
           <section className="space-y-3">
             <div className="flex items-center gap-2">

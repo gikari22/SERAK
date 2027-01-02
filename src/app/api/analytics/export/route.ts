@@ -1,6 +1,7 @@
 import { AppError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
 import { exportAnalyticsCsv } from "@/features/analytics/csv-export";
+import { requireModuleEnabled } from "@/features/feature-flags/guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +12,7 @@ export async function GET(request: Request): Promise<Response> {
       roles: ["hr_ga", "admin"],
       headers: request.headers,
     });
+    await requireModuleEnabled("analytics");
 
     const url = new URL(request.url);
     const result = await exportAnalyticsCsv(actor, {

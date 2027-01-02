@@ -8,4 +8,5 @@ export * from "@/shared/ui/feedback";
 export * from "@/shared/ui/modal";
 export * from "@/shared/ui/drawer";
 export * from "@/shared/ui/responsive-data-list";
+export * from "@/shared/ui/quick-action-grid";
 export * from "@/shared/ui/portal-shell";

@@ -143,6 +143,10 @@ describe("db/schema & offline SQL migrations", () => {
     expect(schema.approverDelegations.createdBy).toBeDefined();
     expect(schema.approverDelegations.revokedAt).toBeDefined();
     expect(schema.requests.escalatedAt).toBeDefined();
+
+    // v1.7 Global Feature Flags & Single System Owner Lock
+    expect(schema.employees.isSystemOwner).toBeDefined();
+    expect(schema.systemSettings.valueJson).toBeDefined();
   });
 
   it("includes required indexes, check constraints, and append-only audit_logs protection", () => {
@@ -202,6 +206,11 @@ describe("db/schema & offline SQL migrations", () => {
     expect(sql).toContain("chk_approval_rules_escalation_hours");
     expect(sql).toContain("revoked_at");
     expect(sql).toContain("idx_requests_pending_escalation_sweep");
+
+    // v1.7 Single System Owner Lock & Global Feature Flags
+    expect(sql).toContain("is_system_owner");
+    expect(sql).toContain("idx_employees_single_system_owner");
+    expect(sql).toContain("enabled_modules");
 
     // Double append-only protection on audit_logs (REVOKE + TRIGGER)
     expect(sql).toMatch(/REVOKE UPDATE,\s*DELETE ON "audit_logs" FROM PUBLIC/i);

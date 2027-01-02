@@ -356,6 +356,12 @@ export async function updateEmployee(
 
     assertCanManageEmployeeRole(actor, data.role, existing.role);
 
+    if (existing.isSystemOwner && data.role !== "admin") {
+      throw new ValidationError(
+        "Role Owner Sistem tidak dapat diturunkan dari Admin IT",
+      );
+    }
+
     if (actor.id === employeeId && data.role !== existing.role) {
       throw new ValidationError(
         "Anda tidak dapat mengubah role akun Anda sendiri",
@@ -443,6 +449,13 @@ export async function resetEmployeePassword(
       throw new NotFoundError("Karyawan tidak ditemukan");
     }
 
+    if (existing.isSystemOwner && actor.id !== existing.id) {
+      throw new ForbiddenError(
+        "FORBIDDEN",
+        "Password akun Owner Sistem hanya dapat direset oleh Owner Sistem sendiri",
+      );
+    }
+
     assertCanManageEmployeeRole(actor, existing.role, existing.role);
 
     await tx
@@ -512,6 +525,12 @@ export async function changeEmployeeLifecycleStatus(
 
     if (!existing) {
       throw new NotFoundError("Karyawan tidak ditemukan");
+    }
+
+    if (existing.isSystemOwner) {
+      throw new ValidationError(
+        "Akun Owner Sistem tidak dapat dibekukan atau dinonaktifkan",
+      );
     }
 
     assertCanManageEmployeeRole(actor, existing.role, existing.role);

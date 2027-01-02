@@ -6,6 +6,7 @@ import {
 } from "@/shared/lib/demo";
 import { AppError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { requireModuleEnabled } from "@/features/feature-flags/guard";
 import { listRecordChatter } from "@/features/chatter/queries";
 import {
   getRecordChatterSchema,
@@ -34,6 +35,7 @@ export async function getRecordChatterAction(
 ): Promise<ChatterActionResult<ChatterTimelineItem[]>> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("chatter");
     const parsed = getRecordChatterSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -66,6 +68,7 @@ export async function addRecordNoteAction(
 ): Promise<ChatterActionResult<ChatterNoteTimelineItem>> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("chatter");
     const created = await addRecordNote(actor, input);
 
     return {

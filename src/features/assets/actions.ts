@@ -33,6 +33,7 @@ import {
   isDemoMode,
 } from "@/shared/lib/demo";
 import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
+import { requireModuleEnabled } from "@/features/feature-flags/guard";
 import {
   requireActiveEmployee,
   type ActiveEmployeeSession,
@@ -145,6 +146,7 @@ export async function createAssetAction(
 ): Promise<AssetActionResult> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("assets");
     if (isDemoMode()) {
       assertDemoAssetManager(actor);
       const parsed = createAssetSchema.safeParse(input);
@@ -172,6 +174,7 @@ export async function updateAssetAction(
 ): Promise<AssetActionResult> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("assets");
     if (isDemoMode()) {
       assertDemoAssetManager(actor);
       const parsed = updateAssetSchema.safeParse(input);
@@ -208,6 +211,7 @@ export async function assignInventoryAssetAction(
 ): Promise<AssetActionResult> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("assets");
     if (isDemoMode()) {
       assertDemoAssetManager(actor);
       const parsed = assignInventoryAssetSchema.safeParse(input);
@@ -245,6 +249,7 @@ export async function borrowAssetAction(
 ): Promise<AssetActionResult> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("assets");
     if (isDemoMode()) {
       const parsed = borrowAssetSchema.safeParse(input);
       if (!parsed.success) {
@@ -291,6 +296,7 @@ export async function returnAssetAction(
 ): Promise<AssetActionResult> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("assets");
     if (isDemoMode()) {
       const parsed = returnAssetSchema.safeParse(input);
       if (!parsed.success) {
@@ -334,6 +340,7 @@ export async function reportAssetMaintenanceAction(
 ): Promise<AssetActionResult> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("assets");
     if (isDemoMode()) {
       const parsed = reportAssetMaintenanceSchema.safeParse(input);
       if (!parsed.success) {

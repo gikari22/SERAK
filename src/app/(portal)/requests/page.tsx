@@ -1,4 +1,5 @@
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { enforcePageModuleEnabled } from "@/features/feature-flags/guard";
 import {
   getHrCompensationPolicy,
   getMyLeaveBalance,
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function RequestsPage() {
   const actor = await requireActiveEmployee();
+  await enforcePageModuleEnabled("hr_requests");
 
   const [initialRequests, leaveBalance, actorProfile, hrPolicy] =
     await Promise.all([

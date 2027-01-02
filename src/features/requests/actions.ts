@@ -8,6 +8,7 @@ import {
 } from "@/shared/lib/demo";
 import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { requireModuleEnabled } from "@/features/feature-flags/guard";
 import {
   cancelHrRequestSchema,
   createHrRequestSchema,
@@ -48,6 +49,7 @@ export async function createHrRequestAction(
 > {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("hr_requests");
     if (isDemoMode()) {
       const parsed = createHrRequestSchema.safeParse(input);
       if (!parsed.success) {
@@ -93,6 +95,7 @@ export async function submitDraftHrRequestAction(
 > {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("hr_requests");
     if (isDemoMode()) {
       const parsed = submitDraftHrRequestSchema.safeParse(input);
       if (!parsed.success) {
@@ -141,6 +144,7 @@ export async function cancelHrRequestAction(
 > {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("hr_requests");
     if (isDemoMode()) {
       const parsed = cancelHrRequestSchema.safeParse(input);
       if (!parsed.success) {

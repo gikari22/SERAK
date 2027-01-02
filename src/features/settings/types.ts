@@ -3,6 +3,7 @@ import type {
   HrCompensationPolicySetting,
   TicketSlaHoursSetting,
 } from "@/shared/constants/defaults";
+import type { EnabledModulesMap } from "@/features/feature-flags/helpers";
 
 export type ApprovalRequestType =
   | "permit"
@@ -50,6 +51,7 @@ export interface AdminSettingsBundle {
   approvalRules: ApprovalRuleRecord[];
   ticketSlaHours: TicketSlaHoursSetting;
   hrCompensationPolicy: HrCompensationPolicySetting;
+  enabledModules: EnabledModulesMap;
 }
 
 export interface SettingsActionState {

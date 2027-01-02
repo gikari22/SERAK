@@ -22,6 +22,7 @@ import {
   isDemoMode,
 } from "@/shared/lib/demo";
 import { normalizeHrCompensationPolicy } from "@/shared/lib/hr-rules";
+import { getEnabledModules } from "@/features/feature-flags/queries";
 import type {
   AdminSettingsBundle,
   ApprovalRuleRecord,
@@ -155,12 +156,14 @@ export async function getAdminSettingsBundle(): Promise<AdminSettingsBundle> {
     rules,
     ticketSlaHours,
     hrCompensationPolicy,
+    enabledModules,
   ] = await Promise.all([
     getGlobalAssetLoanPolicy(),
     listAssetCategories(),
     listApprovalRules(),
     getTicketSlaSettings(),
     getHrCompensationPolicySettings(),
+    getEnabledModules(),
   ]);
 
   return {
@@ -169,5 +172,6 @@ export async function getAdminSettingsBundle(): Promise<AdminSettingsBundle> {
     approvalRules: rules,
     ticketSlaHours,
     hrCompensationPolicy,
+    enabledModules,
   };
 }

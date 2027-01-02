@@ -79,6 +79,21 @@ function summarizeRequestPayload(payload: RequestPayload): {
   }
 }
 
+export async function getPendingApprovalCount(
+  actor: ApprovalActor,
+): Promise<number> {
+  if (actor.role === "employee") {
+    return 0;
+  }
+  const items = await listApprovalQueue(actor);
+  const isHrOrAdmin = actor.role === "hr_ga" || actor.role === "admin";
+  return items.filter((item) =>
+    isHrOrAdmin
+      ? item.status === "waiting_lead" || item.status === "pending_hr"
+      : item.status === "waiting_lead",
+  ).length;
+}
+
 export async function listApprovalQueue(
   actor: ApprovalActor,
   executor?: DbOrTx,

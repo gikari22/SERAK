@@ -10,6 +10,7 @@ import {
 } from "@/shared/lib/demo";
 import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { requireModuleEnabled } from "@/features/feature-flags/guard";
 import {
   canRoleBeDelegate,
   isDelegationActiveOnDate,
@@ -51,6 +52,7 @@ export async function approveHrRequestAction(
     const actor = await requireActiveEmployee({
       roles: ["lead", "hr_ga", "admin"],
     });
+    await requireModuleEnabled("approvals");
 
     if (isDemoMode()) {
       const parsed = approveRequestSchema.safeParse(input);
@@ -132,6 +134,7 @@ export async function rejectHrRequestAction(
     const actor = await requireActiveEmployee({
       roles: ["lead", "hr_ga", "admin"],
     });
+    await requireModuleEnabled("approvals");
 
     if (isDemoMode()) {
       const parsed = rejectRequestSchema.safeParse(input);
@@ -212,6 +215,7 @@ export async function createApproverDelegationAction(
     const actor = await requireActiveEmployee({
       roles: ["lead", "hr_ga", "admin"],
     });
+    await requireModuleEnabled("approvals");
 
     if (isDemoMode()) {
       const parsed = createDelegationSchema.safeParse(input);
@@ -263,6 +267,7 @@ export async function revokeApproverDelegationAction(
     const actor = await requireActiveEmployee({
       roles: ["lead", "hr_ga", "admin"],
     });
+    await requireModuleEnabled("approvals");
 
     if (isDemoMode()) {
       const parsed = revokeDelegationSchema.safeParse(input);

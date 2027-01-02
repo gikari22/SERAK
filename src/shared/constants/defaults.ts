@@ -47,6 +47,7 @@ export const SYSTEM_SETTING_KEYS = {
   ASSET_LOAN_POLICY: "asset_loan_policy",
   TICKET_SLA_HOURS: "ticket_sla_hours",
   HR_COMPENSATION_POLICY: "hr_compensation_policy",
+  ENABLED_MODULES: "enabled_modules",
 } as const;
 
 export const DEFAULT_ASSET_LOAN_POLICY: AssetLoanPolicySetting = {

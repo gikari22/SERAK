@@ -38,6 +38,7 @@ import { MonthlyRecapPanel } from "@/features/requests/components/monthly-recap-
 import { RequestDetailModal } from "@/features/requests/components/request-detail-modal";
 import { TeamCalendarPanel } from "@/features/requests/components/team-calendar-panel";
 import { RecordChatter } from "@/features/chatter/components/record-chatter";
+import { useEnabledModules } from "@/features/feature-flags/context";
 import {
   ATTENDANCE_ISSUE_LABELS,
   LEAVE_SUBTYPE_LABELS,
@@ -147,6 +148,7 @@ export function RequestsWorkspace({
   leaveBalance: LeaveBalanceSummary;
 }) {
   const router = useRouter();
+  const { chatter: chatterEnabled } = useEnabledModules();
   const [tab, setTab] = useState<RequestsTab>("mine");
   const [requests, setRequests] = useState<HrRequestItem[]>(initialRequests);
   const [search, setSearch] = useState("");
@@ -717,7 +719,7 @@ export function RequestsWorkspace({
         request={selectedRequest}
         onCancelRequest={handleCancelRequest}
         chatter={
-          selectedRequest ? (
+          selectedRequest && chatterEnabled ? (
             <RecordChatter
               entityType="request"
               entityId={selectedRequest.id}
