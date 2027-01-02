@@ -48,6 +48,15 @@ function assertAdmin(actor: ActiveEmployeeSession): void {
   }
 }
 
+function assertApprovalRulesEditor(actor: ActiveEmployeeSession): void {
+  if (actor.role !== "admin" && actor.role !== "hr_ga") {
+    throw new ForbiddenError(
+      "FORBIDDEN",
+      "Hanya Admin IT atau HR & GA yang dapat mengubah aturan eskalasi approval",
+    );
+  }
+}
+
 export function resolveEffectiveAssetLoanPolicy(
   globalPolicy: AssetLoanPolicySetting,
   category?: AssetCategoryPolicyOverride | null,
@@ -239,7 +248,7 @@ export async function updateApprovalEscalationRules(
   actor: ActiveEmployeeSession,
   rawInput: unknown,
 ): Promise<ApprovalRuleRecord[]> {
-  assertAdmin(actor);
+  assertApprovalRulesEditor(actor);
   const parsed = approvalRulesFormSchema.safeParse(rawInput);
   if (!parsed.success) {
     throw new ValidationError(
@@ -254,12 +263,17 @@ export async function updateApprovalEscalationRules(
     const savedRules: ApprovalRuleRecord[] = [];
 
     for (const rule of parsed.data.rules) {
+      const escalationHours =
+        rule.escalationHours ??
+        Math.max(1, Math.min(720, Math.round(rule.escalateAfterMinutes / 60)));
+
       const [row] = await tx
         .insert(approvalRules)
         .values({
           requestType: rule.requestType,
           warningAfterMinutes: rule.warningAfterMinutes,
           escalateAfterMinutes: rule.escalateAfterMinutes,
+          escalationHours,
           isActive: rule.isActive,
           updatedBy: actor.id,
           updatedAt: new Date(),
@@ -269,6 +283,7 @@ export async function updateApprovalEscalationRules(
           set: {
             warningAfterMinutes: rule.warningAfterMinutes,
             escalateAfterMinutes: rule.escalateAfterMinutes,
+            escalationHours,
             isActive: rule.isActive,
             updatedBy: actor.id,
             updatedAt: new Date(),
@@ -279,6 +294,7 @@ export async function updateApprovalEscalationRules(
           requestType: approvalRules.requestType,
           warningAfterMinutes: approvalRules.warningAfterMinutes,
           escalateAfterMinutes: approvalRules.escalateAfterMinutes,
+          escalationHours: approvalRules.escalationHours,
           isActive: approvalRules.isActive,
         });
 

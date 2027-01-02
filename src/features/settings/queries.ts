@@ -114,6 +114,7 @@ export async function listApprovalRules(): Promise<ApprovalRuleRecord[]> {
       requestType: approvalRules.requestType,
       warningAfterMinutes: approvalRules.warningAfterMinutes,
       escalateAfterMinutes: approvalRules.escalateAfterMinutes,
+      escalationHours: approvalRules.escalationHours,
       isActive: approvalRules.isActive,
     })
     .from(approvalRules);

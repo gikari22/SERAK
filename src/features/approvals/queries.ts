@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, type DbOrTx } from "@/db";
 import {
@@ -22,6 +22,10 @@ import {
   PERMIT_CATEGORY_LABELS,
 } from "@/features/requests/mock-data";
 import type { RequestPayload } from "@/features/requests/types";
+import {
+  isApprovalSlaOverdue,
+  isDelegationActiveOnDate,
+} from "@/features/approvals/helpers";
 import type {
   ApprovalQueueItem,
   ApproverDelegationRecord,
@@ -86,8 +90,42 @@ export async function listApprovalQueue(
   const db = executor ?? getDb();
   const requesterEmp = alias(employees, "requester_emp");
   const leadEmp = alias(employees, "lead_emp");
+  const now = new Date();
 
-  // Anti-IDOR: Lead hanya melihat pengajuan yang diarahkan ke dirinya; HR/Admin melihat semua (non-draft)
+  // Muat delegasi OOO aktif hari ini (WIB) untuk resolving delegate -> delegator
+  const rawActiveDelegations = await db
+    .select({
+      id: approverDelegations.id,
+      leadId: approverDelegations.leadId,
+      delegateId: approverDelegations.delegateId,
+      startDate: approverDelegations.startDate,
+      endDate: approverDelegations.endDate,
+      reason: approverDelegations.reason,
+      isActive: approverDelegations.isActive,
+      revokedAt: approverDelegations.revokedAt,
+      leadName: employees.fullName,
+      leadNik: employees.nik,
+    })
+    .from(approverDelegations)
+    .innerJoin(employees, eq(approverDelegations.leadId, employees.id))
+    .where(
+      and(
+        eq(approverDelegations.isActive, true),
+        isNull(approverDelegations.revokedAt),
+      ),
+    );
+
+  const activeDelegationsToday = rawActiveDelegations.filter((d) =>
+    isDelegationActiveOnDate(d, now),
+  );
+  const activeDelegationByLeadId = new Map(
+    activeDelegationsToday.map((d) => [d.leadId, d]),
+  );
+  const delegatedLeadIdsForActor = activeDelegationsToday
+    .filter((d) => d.delegateId === actor.id && d.leadId !== actor.id)
+    .map((d) => d.leadId);
+
+  // Anti-IDOR: Lead melihat pengajuan untuk dirinya + delegator aktif yang menunjuknya; HR/Admin melihat semua (non-draft)
   const visibleStatuses = [
     "waiting_lead",
     "pending_hr",
@@ -95,11 +133,15 @@ export async function listApprovalQueue(
     "rejected",
   ] as const;
 
+  const allowedLeadIds = Array.from(
+    new Set([actor.id, ...delegatedLeadIdsForActor]),
+  );
+
   const whereClause =
     actor.role === "lead"
       ? and(
           inArray(requests.status, visibleStatuses),
-          eq(requests.currentLeadId, actor.id),
+          inArray(requests.currentLeadId, allowedLeadIds),
         )
       : inArray(requests.status, visibleStatuses);
 
@@ -111,8 +153,10 @@ export async function listApprovalQueue(
       requesterId: requests.requesterId,
       requesterNik: requesterEmp.nik,
       requesterName: requesterEmp.fullName,
+      requesterManagerId: requesterEmp.managerId,
       departmentCode: departments.code,
       departmentName: departments.name,
+      currentLeadId: requests.currentLeadId,
       currentLeadName: leadEmp.fullName,
       status: requests.status,
       submittedAt: requests.submittedAt,
@@ -168,11 +212,41 @@ export async function listApprovalQueue(
     }
   }
 
-  const nowMs = Date.now();
+  const nowMs = now.getTime();
 
   return rows.map((row) => {
     const summary = summarizeRequestPayload(row.payload as RequestPayload);
     const lastDec = lastDecisionByRequest.get(row.id);
+
+    // Deteksi status "Via Delegasi":
+    // 1. currentLeadId punya delegasi aktif hari ini (baik ke actor saat ini maupun ke delegate lain)
+    // 2. atau currentLeadId sudah dialihkan saat submit dari requesterManagerId yang sedang delegasi aktif
+    const directDelegation = row.currentLeadId
+      ? activeDelegationByLeadId.get(row.currentLeadId)
+      : undefined;
+    const managerDelegation =
+      row.requesterManagerId &&
+      row.requesterManagerId !== row.currentLeadId
+        ? activeDelegationByLeadId.get(row.requesterManagerId)
+        : undefined;
+    const effectiveDelegation =
+      directDelegation ??
+      (managerDelegation && managerDelegation.delegateId === row.currentLeadId
+        ? managerDelegation
+        : undefined);
+    const isDelegated = Boolean(
+      effectiveDelegation && row.status === "waiting_lead",
+    );
+
+    const isOverdueSla = isApprovalSlaOverdue(
+      {
+        status: row.status,
+        leadDeadlineAt: row.leadDeadlineAt,
+        escalatedAt: row.escalatedAt,
+        escalatedFromLead: row.escalatedFromLead,
+      },
+      now,
+    );
 
     return {
       id: row.id,
@@ -183,7 +257,12 @@ export async function listApprovalQueue(
       requesterName: row.requesterName,
       departmentCode: row.departmentCode,
       departmentName: row.departmentName,
+      currentLeadId: row.currentLeadId ?? null,
       currentLeadName: row.currentLeadName ?? null,
+      isDelegated,
+      delegatedFromName: isDelegated ? (effectiveDelegation?.leadName ?? null) : null,
+      delegatedFromNik: isDelegated ? (effectiveDelegation?.leadNik ?? null) : null,
+      isOverdueSla,
       status: row.status,
       stepLevel: row.status === "waiting_lead" ? 1 : 2,
       submittedAt: (row.submittedAt ?? row.createdAt).toISOString(),
@@ -223,7 +302,10 @@ export async function listApproverDelegations(
 
   const whereClause =
     actor.role === "lead"
-      ? eq(approverDelegations.leadId, actor.id)
+      ? or(
+          eq(approverDelegations.leadId, actor.id),
+          eq(approverDelegations.delegateId, actor.id),
+        )
       : undefined;
 
   const rows = await db
@@ -239,7 +321,10 @@ export async function listApproverDelegations(
       departmentCode: departments.code,
       startDate: approverDelegations.startDate,
       endDate: approverDelegations.endDate,
+      reason: approverDelegations.reason,
       isActive: approverDelegations.isActive,
+      createdBy: approverDelegations.createdBy,
+      revokedAt: approverDelegations.revokedAt,
       createdAt: approverDelegations.createdAt,
     })
     .from(approverDelegations)
@@ -260,7 +345,10 @@ export async function listApproverDelegations(
     departmentName: `${row.departmentName} (${row.departmentCode})`,
     startDate: row.startDate,
     endDate: row.endDate,
+    reason: row.reason ?? null,
     isActive: row.isActive,
+    createdBy: row.createdBy ?? null,
+    revokedAt: row.revokedAt ? row.revokedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
   }));
 }

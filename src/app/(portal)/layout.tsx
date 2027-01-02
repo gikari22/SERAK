@@ -15,6 +15,7 @@ import {
 } from "@/shared/lib/notifications";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
 import { PortalShell } from "@/shared/ui";
+import { getUnreadRequiredAnnouncementCount } from "@/features/announcements/queries";
 import { LogoutButton } from "@/features/auth/components/logout-button";
 
 export const dynamic = "force-dynamic";
@@ -47,32 +48,38 @@ export default async function PortalLayout({
   }
 
   let unreadNotificationCount = 0;
+  let unreadAnnouncementCount = 0;
   let recentNotifications: NotificationFeedItem[] = [];
 
   if (isDemoMode()) {
     unreadNotificationCount = getDemoUnreadNotificationCount(actor.id);
     recentNotifications = getDemoNotifications(actor.id, 20);
+    unreadAnnouncementCount = await getUnreadRequiredAnnouncementCount(actor);
   } else {
-    const [[unreadRow], loadedNotifications] = await Promise.all([
-      getDb()
-        .select({ total: count() })
-        .from(notifications)
-        .where(
-          and(
-            eq(notifications.employeeId, actor.id),
-            eq(notifications.isRead, false),
+    const [[unreadRow], loadedNotifications, loadedUnreadAnnouncements] =
+      await Promise.all([
+        getDb()
+          .select({ total: count() })
+          .from(notifications)
+          .where(
+            and(
+              eq(notifications.employeeId, actor.id),
+              eq(notifications.isRead, false),
+            ),
           ),
-        ),
-      listRecentNotifications(actor.id, 20),
-    ]);
+        listRecentNotifications(actor.id, 20),
+        getUnreadRequiredAnnouncementCount(actor),
+      ]);
     unreadNotificationCount = Number(unreadRow?.total ?? 0);
     recentNotifications = loadedNotifications;
+    unreadAnnouncementCount = loadedUnreadAnnouncements;
   }
 
   return (
     <PortalShell
       employee={actor}
       unreadNotificationCount={unreadNotificationCount}
+      unreadAnnouncementCount={unreadAnnouncementCount}
       initialNotifications={recentNotifications}
       logoutSlot={<LogoutButton />}
       mobileLogoutSlot={<LogoutButton compact />}

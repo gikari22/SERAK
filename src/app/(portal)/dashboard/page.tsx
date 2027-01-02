@@ -1,7 +1,9 @@
 import Link from "next/link";
-import { and, desc, eq, gte, isNull, lte, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
+  ArrowRight,
   CalendarBlank,
+  CheckCircle,
   CheckSquareOffset,
   FileCsv,
   GearSix,
@@ -9,16 +11,13 @@ import {
   Key,
   Megaphone,
   Package,
+  PushPin,
   Ticket,
   UsersThree,
+  WarningCircle,
 } from "@phosphor-icons/react/ssr";
 import { getDb } from "@/db";
-import {
-  announcements,
-  departments,
-  employees,
-  leaveBalances,
-} from "@/db/schema";
+import { departments, employees, leaveBalances } from "@/db/schema";
 import { getDemoDashboardData, isDemoMode } from "@/shared/lib/demo";
 import { formatDateWib, ROLE_LABELS } from "@/shared/lib/format";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
@@ -29,6 +28,12 @@ import {
   EmptyState,
   StatusBadge,
 } from "@/shared/ui";
+import {
+  ANNOUNCEMENT_CATEGORY_BADGE_CLASSES,
+  ANNOUNCEMENT_CATEGORY_LABELS,
+} from "@/features/announcements/helpers";
+import { getDashboardAnnouncementHighlights } from "@/features/announcements/queries";
+import type { AnnouncementItem } from "@/features/announcements/types";
 import { DashboardAnalyticsSection } from "@/features/analytics/components/dashboard-analytics-section";
 import { getDashboardAnalytics } from "@/features/analytics/queries";
 import type { DashboardAnalyticsBundle } from "@/features/analytics/types";
@@ -84,18 +89,12 @@ export default async function DashboardPage({
     : "personal";
 
   const currentYear = new Date().getUTCFullYear();
-  const todayIso = new Date().toISOString().slice(0, 10);
 
   let departmentRow: { name: string; code: string } | null = null;
   let managerRow: { fullName: string; nik: string } | null = null;
   let leaveBalanceRow: { quotaDays: string; usedDays: string } | null = null;
-  let activeAnnouncements: Array<{
-    id: string;
-    title: string;
-    content: string;
-    startDate: string;
-    endDate: string;
-  }> = [];
+  let highlightAnnouncements: AnnouncementItem[] = [];
+  let unreadRequiredAnnouncementsCount = 0;
   let analyticsBundle: DashboardAnalyticsBundle | null = null;
 
   if (isDemoMode()) {
@@ -103,14 +102,16 @@ export default async function DashboardPage({
     departmentRow = demoData.departmentRow;
     managerRow = demoData.managerRow;
     leaveBalanceRow = demoData.leaveBalanceRow;
-    activeAnnouncements = demoData.activeAnnouncements;
 
-    if (canViewAnalytics) {
-      analyticsBundle = await getDashboardAnalytics(actor, {
-        year: rawYear,
-        month: rawMonth,
-      });
-    }
+    const [highlights, fetchedAnalytics] = await Promise.all([
+      getDashboardAnnouncementHighlights(actor, 2),
+      canViewAnalytics
+        ? getDashboardAnalytics(actor, { year: rawYear, month: rawMonth })
+        : Promise.resolve(null),
+    ]);
+    highlightAnnouncements = highlights.items;
+    unreadRequiredAnnouncementsCount = highlights.unreadRequiredCount;
+    analyticsBundle = fetchedAnalytics;
   } else {
     const db = getDb();
 
@@ -147,34 +148,15 @@ export default async function DashboardPage({
       .limit(1);
     leaveBalanceRow = balance ?? null;
 
-    const [fetchedAnnouncements, fetchedAnalytics] = await Promise.all([
-      db
-        .select({
-          id: announcements.id,
-          title: announcements.title,
-          content: announcements.content,
-          startDate: announcements.startDate,
-          endDate: announcements.endDate,
-        })
-        .from(announcements)
-        .where(
-          and(
-            lte(announcements.startDate, todayIso),
-            gte(announcements.endDate, todayIso),
-            or(
-              isNull(announcements.targetDepartmentId),
-              eq(announcements.targetDepartmentId, actor.departmentId),
-            ),
-          ),
-        )
-        .orderBy(desc(announcements.startDate))
-        .limit(5),
+    const [highlights, fetchedAnalytics] = await Promise.all([
+      getDashboardAnnouncementHighlights(actor, 2),
       canViewAnalytics
         ? getDashboardAnalytics(actor, { year: rawYear, month: rawMonth })
         : Promise.resolve(null),
     ]);
 
-    activeAnnouncements = fetchedAnnouncements;
+    highlightAnnouncements = highlights.items;
+    unreadRequiredAnnouncementsCount = highlights.unreadRequiredCount;
     analyticsBundle = fetchedAnalytics;
   }
 
@@ -225,6 +207,20 @@ export default async function DashboardPage({
         aria-label="Aksi cepat"
         className="flex flex-col divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white sm:flex-row sm:flex-wrap sm:divide-x sm:divide-y-0"
       >
+        <Link href="/announcements" className={actionClass}>
+          <Megaphone
+            size={20}
+            weight="regular"
+            className={iconClass}
+            aria-hidden="true"
+          />
+          <span>Pengumuman & SOP</span>
+          {unreadRequiredAnnouncementsCount > 0 ? (
+            <span className="ml-auto inline-flex min-w-5 items-center justify-center rounded-sm bg-amber-600 px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none tabular-nums text-white">
+              {unreadRequiredAnnouncementsCount}
+            </span>
+          ) : null}
+        </Link>
         <Link href="/assets" className={actionClass}>
           <Package
             size={20}
@@ -407,48 +403,110 @@ export default async function DashboardPage({
             </Card>
           </div>
 
-          {/* Pengumuman Internal */}
+          {/* Pengumuman Penting / Belum Dibaca (maks 2 item teratas) */}
           <Card className="self-start">
             <CardHeader>
-              <div className="flex items-center gap-2">
-                <Megaphone
-                  size={18}
-                  weight="regular"
-                  className="text-orange-600"
-                  aria-hidden="true"
-                />
-                <h2 className="label-micro text-slate-700">
-                  Pengumuman Internal
-                </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Megaphone
+                    size={18}
+                    weight="regular"
+                    className="text-teal-700"
+                    aria-hidden="true"
+                  />
+                  <h2 className="label-micro text-slate-700">
+                    Pengumuman Penting & SOP
+                  </h2>
+                </div>
+                {unreadRequiredAnnouncementsCount > 0 ? (
+                  <span className="inline-flex items-center gap-1 rounded-sm border border-amber-500 bg-amber-100 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-amber-950">
+                    <WarningCircle
+                      size={12}
+                      weight="fill"
+                      aria-hidden="true"
+                    />
+                    <span>{unreadRequiredAnnouncementsCount} belum dibaca</span>
+                  </span>
+                ) : null}
               </div>
             </CardHeader>
-            <CardBody>
-              {activeAnnouncements.length === 0 ? (
+            <CardBody className="space-y-3">
+              {highlightAnnouncements.length === 0 ? (
                 <EmptyState
                   title="Belum ada pengumuman aktif"
-                  description="Pengumuman dari HR/Admin untuk divisi Anda akan tampil di sini."
+                  description="Pengumuman, memo, dan SOP perusahaan akan tampil di sini."
                 />
               ) : (
                 <ul className="space-y-3">
-                  {activeAnnouncements.map((item) => (
+                  {highlightAnnouncements.map((item) => (
                     <li
                       key={item.id}
-                      className="rounded-md border border-l-[3px] border-slate-200 border-l-orange-600 bg-slate-50 p-3.5"
+                      className={[
+                        "rounded-md border border-l-[3px] border-slate-200 bg-slate-50 p-3.5",
+                        item.requiresAcknowledgment && !item.hasAcknowledged
+                          ? "border-l-amber-600"
+                          : "border-l-teal-700",
+                      ].join(" ")}
                     >
-                      <h3 className="font-semibold text-slate-900">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] font-semibold ${ANNOUNCEMENT_CATEGORY_BADGE_CLASSES[item.category]}`}
+                        >
+                          {ANNOUNCEMENT_CATEGORY_LABELS[item.category]}
+                        </span>
+                        {item.isPinned ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800">
+                            <PushPin
+                              size={12}
+                              weight="fill"
+                              aria-hidden="true"
+                            />
+                            <span>Pinned</span>
+                          </span>
+                        ) : null}
+                        {item.requiresAcknowledgment ? (
+                          item.hasAcknowledged ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
+                              <CheckCircle
+                                size={12}
+                                weight="fill"
+                                aria-hidden="true"
+                              />
+                              <span>Sudah Dibaca</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900">
+                              <WarningCircle
+                                size={12}
+                                weight="fill"
+                                aria-hidden="true"
+                              />
+                              <span>Wajib Baca</span>
+                            </span>
+                          )
+                        ) : null}
+                      </div>
+                      <h3 className="mt-1.5 text-sm font-semibold text-slate-900">
                         {item.title}
                       </h3>
-                      <p className="mt-1 text-sm text-slate-700">
+                      <p className="mt-1 line-clamp-2 text-xs text-slate-700">
                         {item.content}
                       </p>
-                      <p className="mt-2 font-mono text-xs tabular-nums text-slate-600">
-                        {formatDateWib(item.startDate)} –{" "}
-                        {formatDateWib(item.endDate)}
+                      <p className="mt-2 font-mono text-[11px] tabular-nums text-slate-500">
+                        Terbit {formatDateWib(item.publishedAt)}
                       </p>
                     </li>
                   ))}
                 </ul>
               )}
+
+              <Link
+                href="/announcements"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3.5 text-sm font-semibold text-teal-800 transition-colors hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+              >
+                <span>Buka Pusat Pengumuman & SOP</span>
+                <ArrowRight size={16} weight="regular" aria-hidden="true" />
+              </Link>
             </CardBody>
           </Card>
         </div>

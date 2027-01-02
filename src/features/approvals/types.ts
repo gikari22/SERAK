@@ -8,7 +8,11 @@ import type {
  * `requests`, `request_approvals`, dan `approver_delegations` di
  * `src/db/schema/hr-requests.ts`.
  */
-export type ApprovalQueueTab = "need_action" | "escalated_hr" | "history";
+export type ApprovalQueueTab =
+  | "need_action"
+  | "escalated_hr"
+  | "history"
+  | "delegations";
 
 export interface ApprovalQueueItem {
   id: string;
@@ -19,7 +23,12 @@ export interface ApprovalQueueItem {
   requesterName: string;
   departmentCode: string;
   departmentName: string;
+  currentLeadId?: string | null;
   currentLeadName: string | null;
+  isDelegated?: boolean;
+  delegatedFromName?: string | null;
+  delegatedFromNik?: string | null;
+  isOverdueSla?: boolean;
   status: RequestStatus;
   stepLevel: 1 | 2;
   submittedAt: string;
@@ -49,7 +58,10 @@ export interface ApproverDelegationRecord {
   departmentName: string;
   startDate: string;
   endDate: string;
+  reason?: string | null;
   isActive: boolean;
+  createdBy?: string | null;
+  revokedAt?: string | null;
   createdAt: string;
 }
 

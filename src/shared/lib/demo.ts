@@ -14,6 +14,29 @@ import { calculateAnnualLeaveEntitlement } from "@/shared/lib/hr-rules";
 import type { NotificationFeedItem } from "@/shared/lib/notifications";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
 import type {
+  AnnouncementCategory,
+  AnnouncementItem,
+  AnnouncementReadReceiptEntry,
+  AnnouncementReadStats,
+} from "@/features/announcements/types";
+import {
+  canEmployeeAcknowledgeAnnouncement,
+  canEmployeeViewAnnouncement,
+  canManageAnnouncements,
+  computeReadReceiptPercentage,
+  isAnnouncementExpired,
+  sortAnnouncementsPinnedFirst,
+} from "@/features/announcements/helpers";
+import type {
+  ApprovalEscalationSweepResult,
+  EscalatedRequestSummary,
+} from "@/features/approvals/escalation";
+import {
+  isApprovalSlaOverdue,
+  isDelegationActiveOnDate,
+  resolveEffectiveApprover,
+} from "@/features/approvals/helpers";
+import type {
   ApprovalQueueItem,
   ApproverDelegationRecord,
   DelegateCandidate,
@@ -2793,10 +2816,13 @@ export const DEMO_APPROVER_DELEGATIONS: readonly ApproverDelegationRecord[] = [
     delegateNik: "SPV002",
     delegateName: "Budi Santoso",
     departmentName: "Operations (OPS)",
-    startDate: "2026-12-30",
-    endDate: "2026-12-31",
+    startDate: "2026-12-25",
+    endDate: "2027-12-31",
+    reason: "Dinas luar koordinasi audit stok opname cabang",
     isActive: true,
-    createdAt: "2026-12-27T04:00:00.000Z",
+    createdBy: EMP_SPV001_ID,
+    revokedAt: null,
+    createdAt: "2026-12-25T04:00:00.000Z",
   },
 ];
 
@@ -2806,6 +2832,10 @@ export const DEMO_APPROVAL_RULES: readonly ApprovalRuleRecord[] =
     requestType: rule.requestType,
     warningAfterMinutes: rule.warningAfterMinutes,
     escalateAfterMinutes: rule.escalateAfterMinutes,
+    escalationHours: Math.max(
+      1,
+      Math.min(720, Math.round(rule.escalateAfterMinutes / 60)),
+    ),
     isActive: true,
   }));
 
@@ -3382,9 +3412,19 @@ export const DEMO_NOTIFICATIONS: readonly NotificationRecord[] = [
 
 export interface DemoAnnouncementRecord {
   id: string;
+  category: AnnouncementCategory;
   title: string;
   content: string;
+  documentUrl: string | null;
   targetDepartmentId: string | null;
+  isPinned: boolean;
+  requiresAcknowledgment: boolean;
+  isActive: boolean;
+  publishedAt: string;
+  expiresAt: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
   startDate: string;
   endDate: string;
 }
@@ -3392,23 +3432,555 @@ export interface DemoAnnouncementRecord {
 export const DEMO_ANNOUNCEMENTS: readonly DemoAnnouncementRecord[] = [
   {
     id: "70000000-0000-4000-8000-000000000001",
-    title: "Jadwal Stok Opname & Penutupan Buku Akhir Tahun",
+    category: "pengumuman",
+    title: "Jadwal Cutoff Payroll & Tutup Buku Bulanan",
     content:
-      "Seluruh pengembalian aset lapangan dan pengajuan SPL akhir tahun harap dilengkapi sebelum penutupan periode operasional.",
+      "Seluruh pengajuan cuti, izin, koreksi absen, dan SPL lembur wajib sudah disetujui atasan dan HR sebelum tanggal 25 setiap bulan pukul 17:00 WIB. Pengajuan yang melewati batas cutoff akan otomatis diproses pada periode penggajian bulan berikutnya.",
+    documentUrl: null,
     targetDepartmentId: null,
+    isPinned: true,
+    requiresAcknowledgment: true,
+    isActive: true,
+    publishedAt: "2027-01-02T01:00:00.000Z",
+    expiresAt: null,
+    createdBy: EMP_HRG001_ID,
+    createdAt: "2027-01-02T01:00:00.000Z",
+    updatedAt: "2027-01-02T01:00:00.000Z",
     startDate: "2026-01-01",
     endDate: "2027-12-31",
   },
   {
     id: "70000000-0000-4000-8000-000000000002",
-    title: "Briefing K3 Area Dermaga & Jalur Forklift",
+    category: "memo",
+    title: "Memo Kebijakan Lembur & Pengajuan SPL 2027",
     content:
-      "Wajib mengenakan rompi reflektif dan mengecek fungsi rem hand-pallet sebelum memulai shift pagi di Gudang A & B.",
+      "Efektif 1 Januari 2027, seluruh lembur operasional wajib didahului pengajuan SPL Rencana di portal SERAK minimal 2 jam sebelum jam kerja berakhir. Tarif lembur mengikuti kategori kontrak (Harian Lepas, PKWT, PKWTT) dan persetujuan 2 lapis (Atasan Langsung → HR/GA).",
+    documentUrl: "https://docs.serak.internal/memo/kebijakan-lembur-spl-2027.pdf",
+    targetDepartmentId: null,
+    isPinned: true,
+    requiresAcknowledgment: true,
+    isActive: true,
+    publishedAt: "2027-01-01T02:00:00.000Z",
+    expiresAt: null,
+    createdBy: EMP_HRG001_ID,
+    createdAt: "2027-01-01T02:00:00.000Z",
+    updatedAt: "2027-01-01T02:00:00.000Z",
+    startDate: "2026-01-01",
+    endDate: "2027-12-31",
+  },
+  {
+    id: "70000000-0000-4000-8000-000000000003",
+    category: "sop",
+    title: "SOP Peminjaman Aset, Pengembalian & Pelaporan Rusak",
+    content:
+      "1. Cek ketersediaan unit di menu Aset & Pinjaman sebelum mengambil perangkat.\n2. Pengembalian melewati jatuh tempo dikenakan denda harian sesuai kebijakan kategori.\n3. Jika perangkat rusak saat digunakan, wajib pilih status rusak saat pengembalian agar tiket maintenance otomatis dikirim ke divisi IT/GA.",
+    documentUrl:
+      "https://docs.serak.internal/sop/peminjaman-aset-dan-pelaporan-rusak.pdf",
+    targetDepartmentId: null,
+    isPinned: false,
+    requiresAcknowledgment: true,
+    isActive: true,
+    publishedAt: "2026-12-28T03:00:00.000Z",
+    expiresAt: null,
+    createdBy: EMP_ADM001_ID,
+    createdAt: "2026-12-28T03:00:00.000Z",
+    updatedAt: "2026-12-28T03:00:00.000Z",
+    startDate: "2026-01-01",
+    endDate: "2027-12-31",
+  },
+  {
+    id: "70000000-0000-4000-8000-000000000004",
+    category: "sop",
+    title: "SOP Resign Clearance & Serah Terima Inventaris",
+    content:
+      "Karyawan yang mengajukan pengunduran diri wajib menyelesaikan seluruh checklist clearance minimal H-3 sebelum hari kerja terakhir: pengembalian aset pinjaman, serah terima aset inventaris tetap, pencabutan lisensi SaaS aktif oleh IT, serta penyelesaian approval HR yang masih menggantung.",
+    documentUrl:
+      "https://docs.serak.internal/sop/resign-clearance-offboarding.pdf",
+    targetDepartmentId: null,
+    isPinned: false,
+    requiresAcknowledgment: false,
+    isActive: true,
+    publishedAt: "2026-12-20T04:00:00.000Z",
+    expiresAt: null,
+    createdBy: EMP_HRG001_ID,
+    createdAt: "2026-12-20T04:00:00.000Z",
+    updatedAt: "2026-12-20T04:00:00.000Z",
+    startDate: "2026-01-01",
+    endDate: "2027-12-31",
+  },
+  {
+    id: "70000000-0000-4000-8000-000000000005",
+    category: "pengumuman",
+    title: "Briefing K3 Area Dermaga & Jalur Forklift Gudang",
+    content:
+      "Khusus tim Warehouse & Logistics: wajib mengenakan rompi reflektif, sepatu safety, dan mengecek fungsi rem hand-pallet sebelum memulai shift pagi di Gudang A & B.",
+    documentUrl: null,
     targetDepartmentId: DEPT_WH_ID,
+    isPinned: false,
+    requiresAcknowledgment: false,
+    isActive: true,
+    publishedAt: "2026-12-26T01:30:00.000Z",
+    expiresAt: null,
+    createdBy: EMP_HRG001_ID,
+    createdAt: "2026-12-26T01:30:00.000Z",
+    updatedAt: "2026-12-26T01:30:00.000Z",
     startDate: "2026-01-01",
     endDate: "2027-12-31",
   },
 ];
+
+// Initial read receipts untuk demo (key = `${announcementId}::${employeeId}`)
+const INITIAL_DEMO_ANNOUNCEMENT_READS: ReadonlyArray<{
+  announcementId: string;
+  employeeId: string;
+  readAt: string;
+}> = [
+  {
+    announcementId: "70000000-0000-4000-8000-000000000001",
+    employeeId: EMP_HRG001_ID,
+    readAt: "2027-01-02T01:05:00.000Z",
+  },
+  {
+    announcementId: "70000000-0000-4000-8000-000000000001",
+    employeeId: EMP_ADM001_ID,
+    readAt: "2027-01-02T01:20:00.000Z",
+  },
+  {
+    announcementId: "70000000-0000-4000-8000-000000000001",
+    employeeId: EMP_SPV002_ID,
+    readAt: "2027-01-02T02:10:00.000Z",
+  },
+  {
+    announcementId: "70000000-0000-4000-8000-000000000002",
+    employeeId: EMP_HRG001_ID,
+    readAt: "2027-01-01T02:15:00.000Z",
+  },
+  {
+    announcementId: "70000000-0000-4000-8000-000000000002",
+    employeeId: EMP_KRY002_ID,
+    readAt: "2027-01-01T05:00:00.000Z",
+  },
+  {
+    announcementId: "70000000-0000-4000-8000-000000000003",
+    employeeId: EMP_KRY001_ID,
+    readAt: "2026-12-29T02:00:00.000Z",
+  },
+  {
+    announcementId: "70000000-0000-4000-8000-000000000003",
+    employeeId: EMP_SPV001_ID,
+    readAt: "2026-12-29T03:00:00.000Z",
+  },
+  {
+    announcementId: "70000000-0000-4000-8000-000000000003",
+    employeeId: EMP_ADM001_ID,
+    readAt: "2026-12-28T03:10:00.000Z",
+  },
+];
+
+// State simulasi in-memory khusus DEMO_MODE (0 DB calls)
+const demoAnnouncementReadsMap = new Map<string, string>(
+  INITIAL_DEMO_ANNOUNCEMENT_READS.map((r) => [
+    `${r.announcementId}::${r.employeeId}`,
+    r.readAt,
+  ]),
+);
+let demoExtraAnnouncements: DemoAnnouncementRecord[] = [];
+const demoAnnouncementOverrides = new Map<
+  string,
+  Partial<DemoAnnouncementRecord>
+>();
+const demoEscalatedRequestsMap = new Map<string, string>();
+let demoAnnouncementSeq = 100;
+
+export function resetDemoGovernanceState(): void {
+  demoAnnouncementReadsMap.clear();
+  for (const r of INITIAL_DEMO_ANNOUNCEMENT_READS) {
+    demoAnnouncementReadsMap.set(
+      `${r.announcementId}::${r.employeeId}`,
+      r.readAt,
+    );
+  }
+  demoExtraAnnouncements = [];
+  demoAnnouncementOverrides.clear();
+  demoEscalatedRequestsMap.clear();
+  demoAnnouncementSeq = 100;
+}
+
+function getAllDemoAnnouncementsRaw(): DemoAnnouncementRecord[] {
+  const combined = [...demoExtraAnnouncements, ...DEMO_ANNOUNCEMENTS];
+  return combined.map((item) => {
+    const override = demoAnnouncementOverrides.get(item.id);
+    return override ? { ...item, ...override } : { ...item };
+  });
+}
+
+export function getDemoAnnouncementsForActor(actor: {
+  id: string;
+  role: UserRole;
+  departmentId: string;
+}): AnnouncementItem[] {
+  const isManager = canManageAnnouncements(actor.role);
+  const now = new Date();
+  const activeEmployees = DEMO_EMPLOYEES.filter((e) => e.status === "active");
+
+  const visible = getAllDemoAnnouncementsRaw().filter((item) =>
+    canEmployeeViewAnnouncement(
+      {
+        isActive: item.isActive,
+        targetDepartmentId: item.targetDepartmentId,
+        expiresAt: item.expiresAt,
+      },
+      actor,
+      now,
+    ),
+  );
+
+  const mapped: AnnouncementItem[] = visible.map((item) => {
+    const dept = item.targetDepartmentId
+      ? (DEPARTMENT_BY_ID.get(item.targetDepartmentId) ?? null)
+      : null;
+    const author = EMPLOYEE_BY_ID.get(item.createdBy);
+    const ackAt =
+      demoAnnouncementReadsMap.get(`${item.id}::${actor.id}`) ?? null;
+
+    let readCount: number | undefined;
+    let targetAudienceCount: number | undefined;
+    if (isManager) {
+      const audience = item.targetDepartmentId
+        ? activeEmployees.filter(
+            (e) => e.departmentId === item.targetDepartmentId,
+          )
+        : activeEmployees;
+      targetAudienceCount = audience.length;
+      readCount = audience.filter((e) =>
+        demoAnnouncementReadsMap.has(`${item.id}::${e.id}`),
+      ).length;
+    }
+
+    return {
+      id: item.id,
+      category: item.category,
+      title: item.title,
+      content: item.content,
+      documentUrl: item.documentUrl,
+      targetDepartmentId: item.targetDepartmentId,
+      targetDepartmentCode: dept?.code ?? null,
+      targetDepartmentName: dept?.name ?? null,
+      isPinned: item.isPinned,
+      requiresAcknowledgment: item.requiresAcknowledgment,
+      isActive: item.isActive,
+      publishedAt: item.publishedAt,
+      expiresAt: item.expiresAt,
+      createdBy: item.createdBy,
+      createdByName: author?.fullName ?? "HR & GA",
+      createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
+      hasAcknowledged: ackAt !== null,
+      acknowledgedAt: ackAt,
+      ...(isManager ? { readCount, targetAudienceCount } : {}),
+    };
+  });
+
+  return sortAnnouncementsPinnedFirst(mapped);
+}
+
+export function getDemoUnreadRequiredAnnouncementCount(actor: {
+  id: string;
+  role: UserRole;
+  departmentId: string;
+}): number {
+  const now = new Date();
+  return getAllDemoAnnouncementsRaw().filter((item) => {
+    if (!item.isActive || !item.requiresAcknowledgment) return false;
+    if (isAnnouncementExpired(item.expiresAt, now)) return false;
+    if (
+      item.targetDepartmentId !== null &&
+      item.targetDepartmentId !== actor.departmentId
+    ) {
+      return false;
+    }
+    return !demoAnnouncementReadsMap.has(`${item.id}::${actor.id}`);
+  }).length;
+}
+
+export function getDemoDashboardAnnouncementHighlights(
+  actor: { id: string; role: UserRole; departmentId: string },
+  limit = 2,
+): { items: AnnouncementItem[]; unreadRequiredCount: number } {
+  const now = new Date();
+  const visible = getDemoAnnouncementsForActor(actor).filter(
+    (item) =>
+      item.isActive &&
+      !isAnnouncementExpired(item.expiresAt, now) &&
+      (item.targetDepartmentId === null ||
+        item.targetDepartmentId === actor.departmentId),
+  );
+
+  const unreadRequiredCount = visible.filter(
+    (item) => item.requiresAcknowledgment && !item.hasAcknowledged,
+  ).length;
+
+  const prioritized = [...visible].sort((a, b) => {
+    const aUnreadReq = a.requiresAcknowledgment && !a.hasAcknowledged ? 1 : 0;
+    const bUnreadReq = b.requiresAcknowledgment && !b.hasAcknowledged ? 1 : 0;
+    if (aUnreadReq !== bUnreadReq) return bUnreadReq - aUnreadReq;
+    if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+    return b.publishedAt.localeCompare(a.publishedAt);
+  });
+
+  return {
+    items: prioritized.slice(0, limit),
+    unreadRequiredCount,
+  };
+}
+
+export function getDemoAnnouncementReadReceipts(
+  announcementId: string,
+): AnnouncementReadStats | null {
+  const item = getAllDemoAnnouncementsRaw().find((a) => a.id === announcementId);
+  if (!item) return null;
+
+  const targetDept = item.targetDepartmentId
+    ? (DEPARTMENT_BY_ID.get(item.targetDepartmentId) ?? null)
+    : null;
+  const audience = DEMO_EMPLOYEES.filter(
+    (e) =>
+      e.status === "active" &&
+      (item.targetDepartmentId === null ||
+        e.departmentId === item.targetDepartmentId),
+  );
+
+  const entries: AnnouncementReadReceiptEntry[] = audience.map((emp) => {
+    const dept = DEPARTMENT_BY_ID.get(emp.departmentId);
+    const readAt =
+      demoAnnouncementReadsMap.get(`${item.id}::${emp.id}`) ?? null;
+    return {
+      employeeId: emp.id,
+      nik: emp.nik,
+      fullName: emp.fullName,
+      departmentCode: dept?.code ?? "-",
+      departmentName: dept?.name ?? "-",
+      hasRead: readAt !== null,
+      readAt,
+    };
+  });
+
+  entries.sort((a, b) => {
+    if (a.hasRead !== b.hasRead) return a.hasRead ? 1 : -1;
+    return a.fullName.localeCompare(b.fullName);
+  });
+
+  const readCount = entries.filter((e) => e.hasRead).length;
+  return {
+    announcementId: item.id,
+    title: item.title,
+    category: item.category,
+    targetLabel: targetDept
+      ? `${targetDept.name} (${targetDept.code})`
+      : "Seluruh Perusahaan",
+    readCount,
+    totalAudience: entries.length,
+    percentage: computeReadReceiptPercentage(readCount, entries.length),
+    entries,
+  };
+}
+
+export function simulateDemoAcknowledgeAnnouncement(
+  actor: { id: string; role: UserRole; departmentId: string },
+  announcementId: string,
+): { announcementId: string; readAt: string; alreadyAcknowledged: boolean } {
+  const item = getAllDemoAnnouncementsRaw().find((a) => a.id === announcementId);
+  if (!item) {
+    throw new Error("Pengumuman tidak ditemukan.");
+  }
+  if (
+    !canEmployeeAcknowledgeAnnouncement(
+      {
+        isActive: item.isActive,
+        targetDepartmentId: item.targetDepartmentId,
+        expiresAt: item.expiresAt,
+      },
+      actor,
+    )
+  ) {
+    throw new Error(
+      "Anda tidak memiliki akses untuk mengonfirmasi pengumuman ini.",
+    );
+  }
+
+  const key = `${announcementId}::${actor.id}`;
+  const existing = demoAnnouncementReadsMap.get(key);
+  if (existing) {
+    return {
+      announcementId,
+      readAt: existing,
+      alreadyAcknowledged: true,
+    };
+  }
+  const nowIso = new Date().toISOString();
+  demoAnnouncementReadsMap.set(key, nowIso);
+  return {
+    announcementId,
+    readAt: nowIso,
+    alreadyAcknowledged: false,
+  };
+}
+
+export function simulateDemoCreateAnnouncement(
+  actor: { id: string },
+  input: {
+    category: AnnouncementCategory;
+    title: string;
+    content: string;
+    documentUrl: string | null;
+    targetDepartmentId: string | null;
+    isPinned: boolean;
+    requiresAcknowledgment: boolean;
+    expiresAt: string | null;
+  },
+): DemoAnnouncementRecord {
+  demoAnnouncementSeq += 1;
+  const nowIso = new Date().toISOString();
+  const id = `70000000-0000-4000-8000-000000000${String(demoAnnouncementSeq).padStart(3, "0")}`;
+  const record: DemoAnnouncementRecord = {
+    id,
+    category: input.category,
+    title: input.title,
+    content: input.content,
+    documentUrl: input.documentUrl,
+    targetDepartmentId: input.targetDepartmentId,
+    isPinned: input.isPinned,
+    requiresAcknowledgment: input.requiresAcknowledgment,
+    isActive: true,
+    publishedAt: nowIso,
+    expiresAt: input.expiresAt,
+    createdBy: actor.id,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    startDate: nowIso.slice(0, 10),
+    endDate: input.expiresAt ? input.expiresAt.slice(0, 10) : "2027-12-31",
+  };
+  demoExtraAnnouncements = [record, ...demoExtraAnnouncements];
+  return record;
+}
+
+export function simulateDemoUpdateAnnouncement(input: {
+  id: string;
+  category: AnnouncementCategory;
+  title: string;
+  content: string;
+  documentUrl: string | null;
+  targetDepartmentId: string | null;
+  isPinned: boolean;
+  requiresAcknowledgment: boolean;
+  expiresAt: string | null;
+}): { id: string; title: string } {
+  const existing = getAllDemoAnnouncementsRaw().find((a) => a.id === input.id);
+  if (!existing) {
+    throw new Error("Pengumuman tidak ditemukan.");
+  }
+  const nowIso = new Date().toISOString();
+  demoAnnouncementOverrides.set(input.id, {
+    category: input.category,
+    title: input.title,
+    content: input.content,
+    documentUrl: input.documentUrl,
+    targetDepartmentId: input.targetDepartmentId,
+    isPinned: input.isPinned,
+    requiresAcknowledgment: input.requiresAcknowledgment,
+    expiresAt: input.expiresAt,
+    updatedAt: nowIso,
+  });
+  return { id: input.id, title: input.title };
+}
+
+export function simulateDemoTogglePinAnnouncement(
+  id: string,
+  isPinned: boolean,
+): { id: string; isPinned: boolean } {
+  const existing = getAllDemoAnnouncementsRaw().find((a) => a.id === id);
+  if (!existing) {
+    throw new Error("Pengumuman tidak ditemukan.");
+  }
+  const prev = demoAnnouncementOverrides.get(id) ?? {};
+  demoAnnouncementOverrides.set(id, {
+    ...prev,
+    isPinned,
+    updatedAt: new Date().toISOString(),
+  });
+  return { id, isPinned };
+}
+
+export function simulateDemoArchiveAnnouncement(
+  id: string,
+  isActive: boolean,
+): { id: string; isActive: boolean } {
+  const existing = getAllDemoAnnouncementsRaw().find((a) => a.id === id);
+  if (!existing) {
+    throw new Error("Pengumuman tidak ditemukan.");
+  }
+  const prev = demoAnnouncementOverrides.get(id) ?? {};
+  demoAnnouncementOverrides.set(id, {
+    ...prev,
+    isActive,
+    updatedAt: new Date().toISOString(),
+  });
+  return { id, isActive };
+}
+
+export function simulateDemoEscalationSweep(
+  now: Date = new Date(),
+  options?: { dryRun?: boolean },
+): ApprovalEscalationSweepResult {
+  const dryRun = options?.dryRun ?? false;
+  const activeDelegations = DEMO_APPROVER_DELEGATIONS.filter((d) =>
+    isDelegationActiveOnDate(d, now),
+  );
+  const candidates = DEMO_HR_REQUESTS.filter(
+    (req) =>
+      req.status === "waiting_lead" &&
+      req.escalatedAt === null &&
+      !demoEscalatedRequestsMap.has(req.id),
+  );
+
+  const escalatedItems: EscalatedRequestSummary[] = [];
+
+  for (const req of candidates) {
+    const deadlineIso = req.leadDeadlineAt ?? req.createdAt;
+    const deadline = new Date(deadlineIso);
+    if (Number.isNaN(deadline.getTime()) || now.getTime() < deadline.getTime()) {
+      continue;
+    }
+
+    const resolved = req.currentLeadId
+      ? resolveEffectiveApprover(req.currentLeadId, activeDelegations, now)
+      : null;
+
+    if (!dryRun) {
+      demoEscalatedRequestsMap.set(req.id, now.toISOString());
+    }
+
+    escalatedItems.push({
+      requestId: req.id,
+      requestNo: req.requestNo,
+      type: req.type,
+      requesterId: req.requesterId,
+      requesterName: req.requesterName,
+      previousLeadId: req.currentLeadId,
+      effectiveApproverId: resolved?.effectiveApproverId ?? null,
+      deadlineAt: deadline.toISOString(),
+      escalatedAt: now.toISOString(),
+    });
+  }
+
+  return {
+    sweptAt: now.toISOString(),
+    scannedCount: candidates.length,
+    escalatedCount: escalatedItems.length,
+    dryRun,
+    escalatedItems,
+  };
+}
 
 // ============================================================================
 // 7. QUERY SELECTORS IN-MEMORY (DENGAN FILTER RBAC / ANTI-IDOR)
@@ -3699,13 +4271,29 @@ export function getDemoApprovalQueue(actor: {
     "approved",
     "rejected",
   ]);
+  const now = new Date();
+  const activeDelegations = DEMO_APPROVER_DELEGATIONS.filter((d) =>
+    isDelegationActiveOnDate(d, now),
+  );
+  const activeDelegationByLeadId = new Map(
+    activeDelegations.map((d) => [d.leadId, d]),
+  );
+  const delegatedLeadIdsForActor = new Set(
+    activeDelegations
+      .filter((d) => d.delegateId === actor.id && d.leadId !== actor.id)
+      .map((d) => d.leadId),
+  );
 
   const filtered = DEMO_HR_REQUESTS.filter((req) => {
     if (!visibleStatuses.has(req.status)) {
       return false;
     }
     if (actor.role === "lead") {
-      return req.currentLeadId === actor.id;
+      return (
+        req.currentLeadId === actor.id ||
+        (req.currentLeadId !== null &&
+          delegatedLeadIdsForActor.has(req.currentLeadId))
+      );
     }
     return true;
   });
@@ -3724,6 +4312,29 @@ export function getDemoApprovalQueue(actor: {
             h.action === "escalate",
         );
 
+      const demoEscalatedAt = demoEscalatedRequestsMap.get(req.id) ?? null;
+      const effectiveStatus = demoEscalatedAt ? "pending_hr" : req.status;
+      const effectiveEscalatedFromLead =
+        req.escalatedFromLead || demoEscalatedAt !== null;
+      const effectiveEscalatedAt = demoEscalatedAt ?? req.escalatedAt;
+
+      const activeDel = req.currentLeadId
+        ? activeDelegationByLeadId.get(req.currentLeadId)
+        : undefined;
+      const isDelegated = Boolean(
+        activeDel && effectiveStatus === "waiting_lead",
+      );
+
+      const isOverdueSla = isApprovalSlaOverdue(
+        {
+          status: effectiveStatus,
+          leadDeadlineAt: req.leadDeadlineAt,
+          escalatedAt: effectiveEscalatedAt,
+          escalatedFromLead: effectiveEscalatedFromLead,
+        },
+        now,
+      );
+
       return {
         id: req.id,
         requestNo: req.requestNo,
@@ -3733,23 +4344,32 @@ export function getDemoApprovalQueue(actor: {
         requesterName: req.requesterName,
         departmentCode: dept?.code ?? "WH",
         departmentName: req.departmentName,
+        currentLeadId: req.currentLeadId,
         currentLeadName: req.currentLeadName,
-        status: req.status,
-        stepLevel: req.status === "waiting_lead" ? 1 : 2,
+        isDelegated,
+        delegatedFromName: isDelegated ? (activeDel?.leadName ?? null) : null,
+        delegatedFromNik: isDelegated ? (activeDel?.leadNik ?? null) : null,
+        isOverdueSla,
+        status: effectiveStatus,
+        stepLevel: effectiveStatus === "waiting_lead" ? 1 : 2,
         submittedAt: req.submittedAt ?? req.createdAt,
         leadWarningAt: req.leadWarningAt ?? req.createdAt,
         leadDeadlineAt: req.leadDeadlineAt ?? req.createdAt,
         isNearDeadline: req.isNearDeadline,
-        escalatedFromLead: req.escalatedFromLead,
-        escalatedAt: req.escalatedAt,
+        escalatedFromLead: effectiveEscalatedFromLead,
+        escalatedAt: effectiveEscalatedAt,
         summaryTitle: summary.summaryTitle,
         scheduleMono: summary.scheduleMono,
         detailText: summary.detailText,
         attachmentFileName: req.attachmentFileName,
         rejectReason: req.rejectReason,
-        lastDecisionBy: lastDec?.actorName ?? null,
-        lastDecisionAt: lastDec?.createdAt ?? null,
-        lastDecisionNote: lastDec?.note ?? null,
+        lastDecisionBy: demoEscalatedAt
+          ? "Sistem Eskalasi Otomatis"
+          : (lastDec?.actorName ?? null),
+        lastDecisionAt: demoEscalatedAt ?? lastDec?.createdAt ?? null,
+        lastDecisionNote: demoEscalatedAt
+          ? "Eskalasi otomatis ke HR karena melewati SLA persetujuan atasan."
+          : (lastDec?.note ?? null),
       };
     });
 }
@@ -3764,7 +4384,9 @@ export function getDemoApproverDelegations(actor: {
   }
   const filtered =
     actor.role === "lead"
-      ? DEMO_APPROVER_DELEGATIONS.filter((d) => d.leadId === actor.id)
+      ? DEMO_APPROVER_DELEGATIONS.filter(
+          (d) => d.leadId === actor.id || d.delegateId === actor.id,
+        )
       : DEMO_APPROVER_DELEGATIONS;
 
   return filtered.map((d) => ({ ...d }));

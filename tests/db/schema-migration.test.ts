@@ -14,13 +14,14 @@ const EXPECTED_TABLES = [
   "departments",
   "employees",
   "employment_histories",
-  // System & In-App Notifications (7)
+  // System & In-App Notifications (8)
   "system_settings",
   "approval_rules",
   "document_sequences",
   "audit_logs",
   "notifications",
   "announcements",
+  "announcement_reads",
   "record_notes",
   // Assets (3)
   "asset_categories",
@@ -55,6 +56,7 @@ const EXPECTED_ENUMS = [
   "subscriptionBillingCycleEnum",
   "subscriptionStatusEnum",
   "subscriptionSeatStatusEnum",
+  "announcementCategoryEnum",
 ] as const;
 
 function readAllMigrationsSql(): string {
@@ -77,7 +79,7 @@ function readAllMigrationsSql(): string {
 }
 
 describe("db/schema & offline SQL migrations", () => {
-  it("exports all 25 tables and 15 enums from src/db/schema/index.ts", () => {
+  it("exports all 26 tables and 16 enums from src/db/schema/index.ts", () => {
     const exportedTableNames = Object.values(schema)
       .filter((value) => isTable(value))
       .map((table) => getTableName(table));
@@ -121,6 +123,26 @@ describe("db/schema & offline SQL migrations", () => {
     expect(schema.subscriptionSeats.status).toBeDefined();
     expect(schema.subscriptionSeats.revokedAt).toBeDefined();
     expect(schema.subscriptionSeats.revokedBy).toBeDefined();
+
+    // v1.6 Governance & Workflow Pack
+    expect(schema.announcements.category).toBeDefined();
+    expect(schema.announcements.documentUrl).toBeDefined();
+    expect(schema.announcements.isPinned).toBeDefined();
+    expect(schema.announcements.requiresAcknowledgment).toBeDefined();
+    expect(schema.announcements.isActive).toBeDefined();
+    expect(schema.announcements.publishedAt).toBeDefined();
+    expect(schema.announcements.expiresAt).toBeDefined();
+    expect(schema.announcements.updatedAt).toBeDefined();
+
+    expect(schema.announcementReads.announcementId).toBeDefined();
+    expect(schema.announcementReads.employeeId).toBeDefined();
+    expect(schema.announcementReads.readAt).toBeDefined();
+
+    expect(schema.approvalRules.escalationHours).toBeDefined();
+    expect(schema.approverDelegations.reason).toBeDefined();
+    expect(schema.approverDelegations.createdBy).toBeDefined();
+    expect(schema.approverDelegations.revokedAt).toBeDefined();
+    expect(schema.requests.escalatedAt).toBeDefined();
   });
 
   it("includes required indexes, check constraints, and append-only audit_logs protection", () => {
@@ -170,6 +192,17 @@ describe("db/schema & offline SQL migrations", () => {
     expect(sql).toContain("chk_subscription_cost_non_negative");
     expect(sql).toContain("chk_subscription_total_seats_positive");
 
+    // v1.6 Announcements, Memo & SOP + Workflow & Escalation Engine
+    expect(sql).toContain("announcement_category");
+    expect(sql).toContain("announcement_reads");
+    expect(sql).toContain("uq_announcement_reads_announcement_employee");
+    expect(sql).toContain("requires_acknowledgment");
+    expect(sql).toContain("document_url");
+    expect(sql).toContain("escalation_hours");
+    expect(sql).toContain("chk_approval_rules_escalation_hours");
+    expect(sql).toContain("revoked_at");
+    expect(sql).toContain("idx_requests_pending_escalation_sweep");
+
     // Double append-only protection on audit_logs (REVOKE + TRIGGER)
     expect(sql).toMatch(/REVOKE UPDATE,\s*DELETE ON "audit_logs" FROM PUBLIC/i);
     expect(sql).toContain("trg_audit_logs_append_only");
@@ -192,6 +225,8 @@ describe("db/schema & offline SQL migrations", () => {
       '"audit_logs"',
       '"software_subscriptions"',
       '"subscription_seats"',
+      '"announcements"',
+      '"announcement_reads"',
     ];
 
     for (const statement of statements) {

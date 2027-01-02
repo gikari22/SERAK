@@ -174,12 +174,17 @@ export async function runSeed(dbClient?: DbClient): Promise<SeedSummary> {
 
     // 3. Seed approval_rules (never overwrite admin-modified rules)
     for (const rule of payload.approvalRules) {
+      const escalationHours = Math.max(
+        1,
+        Math.min(720, Math.round(rule.escalateAfterMinutes / 60)),
+      );
       const inserted = await tx
         .insert(approvalRules)
         .values({
           requestType: rule.requestType,
           warningAfterMinutes: rule.warningAfterMinutes,
           escalateAfterMinutes: rule.escalateAfterMinutes,
+          escalationHours,
           isActive: true,
         })
         .onConflictDoNothing()

@@ -23,6 +23,11 @@ export const createDelegationSchema = z
     delegateId: z.string().uuid("Kandidat delegasi tidak valid"),
     startDate: isoDateSchema,
     endDate: isoDateSchema,
+    reason: z
+      .string()
+      .trim()
+      .max(300, "Alasan delegasi maksimal 300 karakter")
+      .optional(),
   })
   .superRefine((data, ctx) => {
     if (data.endDate < data.startDate) {

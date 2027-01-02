@@ -5,6 +5,10 @@ import { DEMO_SIMULATED_ACTION_MESSAGE, isDemoMode } from "@/shared/lib/demo";
 import { AppError, ValidationError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
 import {
+  runApprovalEscalationSweep,
+  type ApprovalEscalationSweepResult,
+} from "@/features/approvals/escalation";
+import {
   approvalRulesFormSchema,
   assetCategoryOverrideSchema,
   assetLoanPolicySchema,
@@ -160,23 +164,31 @@ export async function saveApprovalRulesAction(
   formData: FormData,
 ): Promise<SettingsActionState> {
   try {
-    const actor = await requireActiveEmployee({ roles: ["admin"] });
+    const actor = await requireActiveEmployee({ roles: ["admin", "hr_ga"] });
     const types: ApprovalRequestType[] = [
       "permit",
       "overtime",
       "attendance_fix",
       "leave",
     ];
-    const rules = types.map((requestType) => ({
-      requestType,
-      warningAfterMinutes: Math.round(
-        Number(formData.get(`warningHours_${requestType}`) ?? 0) * 60,
-      ),
-      escalateAfterMinutes: Math.round(
-        Number(formData.get(`escalateHours_${requestType}`) ?? 0) * 60,
-      ),
-      isActive: formData.get(`isActive_${requestType}`) === "on",
-    }));
+    const rules = types.map((requestType) => {
+      const escalateHoursRaw = Number(
+        formData.get(`escalateHours_${requestType}`) ?? 0,
+      );
+      const escalateAfterMinutes = Math.round(escalateHoursRaw * 60);
+      return {
+        requestType,
+        warningAfterMinutes: Math.round(
+          Number(formData.get(`warningHours_${requestType}`) ?? 0) * 60,
+        ),
+        escalateAfterMinutes,
+        escalationHours: Math.max(
+          1,
+          Math.min(720, Math.round(escalateHoursRaw)),
+        ),
+        isActive: formData.get(`isActive_${requestType}`) === "on",
+      };
+    });
 
     if (isDemoMode()) {
       const parsed = approvalRulesFormSchema.safeParse({ rules });
@@ -195,6 +207,50 @@ export async function saveApprovalRulesAction(
     };
   } catch (error) {
     return toErrorState(error, "Gagal menyimpan aturan eskalasi.");
+  }
+}
+
+export async function triggerApprovalEscalationSweepAction(): Promise<
+  | {
+      ok: true;
+      message: string;
+      data: ApprovalEscalationSweepResult;
+    }
+  | { ok: false; error: string }
+> {
+  try {
+    const actor = await requireActiveEmployee({ roles: ["admin"] });
+
+    const result = await runApprovalEscalationSweep(new Date(), {
+      dryRun: false,
+      actorEmployeeId: actor.id,
+      actorRole: actor.role,
+    });
+
+    if (!isDemoMode()) {
+      revalidatePath("/approvals");
+      revalidatePath("/admin/settings");
+      revalidatePath("/requests");
+    }
+
+    const message =
+      result.escalatedCount > 0
+        ? `${isDemoMode() ? "[Mode Demo] " : ""}Sweep selesai: ${result.escalatedCount} dari ${result.scannedCount} antrean pending melewati SLA berhasil dieskalasi ke HR.`
+        : `${isDemoMode() ? "[Mode Demo] " : ""}Sweep selesai: ${result.scannedCount} antrean dipindai, tidak ada pengajuan baru yang melewati SLA.`;
+
+    return {
+      ok: true,
+      message,
+      data: result,
+    };
+  } catch (error) {
+    if (error instanceof AppError) {
+      return { ok: false, error: error.message };
+    }
+    return {
+      ok: false,
+      error: "Gagal menjalankan sweep eskalasi approval.",
+    };
   }
 }
 
