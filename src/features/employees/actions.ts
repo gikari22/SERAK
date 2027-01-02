@@ -222,6 +222,8 @@ export async function changeEmployeeStatusAction(
         hrNotes: getOptionalFormString(formData, "hrNotes"),
         autoCancelPendingRequests:
           formData.get("autoCancelPendingRequests") === "on",
+        pullPermanentInventoryToWarehouse:
+          formData.get("pullPermanentInventoryToWarehouse") === "on",
         reassignToEmployeeId: getOptionalFormString(
           formData,
           "reassignToEmployeeId",
@@ -249,10 +251,13 @@ export async function changeEmployeeStatusAction(
       hrNotes: formData.get("hrNotes"),
       autoCancelPendingRequests:
         formData.get("autoCancelPendingRequests") === "on",
+      pullPermanentInventoryToWarehouse:
+        formData.get("pullPermanentInventoryToWarehouse") === "on",
       reassignToEmployeeId: formData.get("reassignToEmployeeId"),
     });
     revalidatePath("/hr/employees");
     revalidatePath(`/hr/employees/${employeeId}`);
+    revalidatePath("/assets");
     return {
       success: "Status karyawan diperbarui dan seluruh sesi aktif dicabut.",
     };

@@ -32,6 +32,11 @@ export const assetStatusEnum = pgEnum("asset_status", [
   "rusak",
 ]);
 
+export const assetAllocationModeEnum = pgEnum("asset_allocation_mode", [
+  "peminjaman",
+  "inventaris",
+]);
+
 export const loanStatusEnum = pgEnum("loan_status", [
   "draft",
   "dipinjam",

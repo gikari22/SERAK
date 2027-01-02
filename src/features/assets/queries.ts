@@ -1,4 +1,4 @@
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import { assetCategories, assetLoans, assets } from "@/db/schema/assets";
@@ -49,7 +49,9 @@ export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
     return getDemoAssetCatalog();
   }
   const db = getDb();
-  const [rows, activeLoans] = await Promise.all([
+  const assignedEmployee = alias(employees, "assigned_employee");
+
+  const [rows, activeLoans, activeLeads] = await Promise.all([
     db
       .select({
         id: assets.id,
@@ -57,6 +59,14 @@ export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
         name: assets.name,
         categoryId: assets.categoryId,
         categoryName: assetCategories.name,
+        allocationMode: assets.allocationMode,
+        assignedEmployeeId: assets.assignedEmployeeId,
+        assignedEmployeeName: assignedEmployee.fullName,
+        ownerDepartmentId: assets.ownerDepartmentId,
+        ownerDepartmentCode: departments.code,
+        ownerDepartmentName: departments.name,
+        location: assets.location,
+        assignedAt: assets.assignedAt,
         status: assets.status,
         conditionNote: assets.conditionNote,
         createdAt: assets.createdAt,
@@ -64,6 +74,11 @@ export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
       })
       .from(assets)
       .leftJoin(assetCategories, eq(assets.categoryId, assetCategories.id))
+      .leftJoin(
+        assignedEmployee,
+        eq(assets.assignedEmployeeId, assignedEmployee.id),
+      )
+      .leftJoin(departments, eq(assets.ownerDepartmentId, departments.id))
       .orderBy(asc(assets.code)),
     db
       .select({
@@ -73,11 +88,26 @@ export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
       .from(assetLoans)
       .innerJoin(employees, eq(assetLoans.employeeId, employees.id))
       .where(inArray(assetLoans.status, ["dipinjam", "terlambat"])),
+    db
+      .select({
+        departmentId: employees.departmentId,
+        fullName: employees.fullName,
+      })
+      .from(employees)
+      .where(and(eq(employees.role, "lead"), eq(employees.status, "active")))
+      .orderBy(asc(employees.fullName)),
   ]);
 
   const activeBorrowerByAssetId = new Map(
     activeLoans.map((loan) => [loan.assetId, loan.borrowerName]),
   );
+
+  const leadNameByDepartmentId = new Map<string, string>();
+  for (const lead of activeLeads) {
+    if (!leadNameByDepartmentId.has(lead.departmentId)) {
+      leadNameByDepartmentId.set(lead.departmentId, lead.fullName);
+    }
+  }
 
   return rows.map((row) => ({
     id: row.id,
@@ -85,6 +115,18 @@ export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
     name: row.name,
     categoryId: row.categoryId ?? "",
     categoryName: row.categoryName ?? "Tanpa Kategori",
+    allocationMode: row.allocationMode,
+    assignedEmployeeId: row.assignedEmployeeId,
+    assignedEmployeeName: row.assignedEmployeeName ?? null,
+    ownerDepartmentId: row.ownerDepartmentId,
+    ownerDepartmentCode: row.ownerDepartmentCode ?? null,
+    ownerDepartmentName: row.ownerDepartmentName ?? null,
+    departmentLeadName:
+      row.ownerDepartmentId && !row.assignedEmployeeId
+        ? (leadNameByDepartmentId.get(row.ownerDepartmentId) ?? null)
+        : null,
+    location: row.location ?? null,
+    assignedAt: row.assignedAt ? row.assignedAt.toISOString() : null,
     status: row.status,
     conditionNote: row.conditionNote,
     currentBorrowerName:

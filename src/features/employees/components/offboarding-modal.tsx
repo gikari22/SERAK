@@ -1,7 +1,14 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Warning } from "@phosphor-icons/react/ssr";
+import {
+  CheckCircle,
+  ClipboardText,
+  MapPin,
+  Package,
+  Warning,
+} from "@phosphor-icons/react/ssr";
+import { formatDateWib } from "@/shared/lib/format";
 import {
   Button,
   ErrorSummary,
@@ -9,12 +16,14 @@ import {
   Input,
   Modal,
   Select,
+  StatusBadge,
   Textarea,
 } from "@/shared/ui";
 import { changeEmployeeStatusAction } from "@/features/employees/actions";
 import type {
   ApproverOption,
   EmployeeActionState,
+  EmployeeOffboardingClearance,
   OffboardingWorkloadSummary,
 } from "@/features/employees/types";
 
@@ -26,6 +35,7 @@ export function OffboardingModal({
   employeeId,
   employeeName,
   workload,
+  clearance,
   replacementCandidates,
 }: {
   open: boolean;
@@ -33,6 +43,7 @@ export function OffboardingModal({
   employeeId: string;
   employeeName: string;
   workload: OffboardingWorkloadSummary;
+  clearance: EmployeeOffboardingClearance;
   replacementCandidates: ApproverOption[];
 }) {
   const [targetStatus, setTargetStatus] = useState<
@@ -71,32 +82,50 @@ export function OffboardingModal({
         <ErrorSummary errors={state.error ? [{ message: state.error }] : []} />
 
         {/* Offboarding Guard Summary */}
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+        <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
           <div className="flex items-center gap-2 font-semibold">
             <Warning size={18} weight="regular" aria-hidden="true" />
             <span>Ringkasan Tanggungan Aktif (Offboarding Guard)</span>
           </div>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>
-              Pinjaman aset aktif/terlambat:{" "}
-              <strong className="font-mono">{workload.activeAssetLoansCount}</strong>
-              {blockedByAssets ? " (wajib dikembalikan sebelum resign/PHK)" : ""}
+              Pinjaman aset pool aktif/terlambat:{" "}
+              <strong className="font-mono">
+                {workload.activeAssetLoansCount}
+              </strong>
+              {blockedByAssets
+                ? " (wajib dikembalikan sebelum resign/PHK)"
+                : ""}
+            </li>
+            <li>
+              Inventaris permanen PIC Karyawan:{" "}
+              <strong className="font-mono">
+                {clearance.permanentAssets.length}
+              </strong>
             </li>
             <li>
               Pengajuan pribadi aktif:{" "}
-              <strong className="font-mono">{workload.pendingOwnRequestsCount}</strong>
+              <strong className="font-mono">
+                {workload.pendingOwnRequestsCount}
+              </strong>
             </li>
             <li>
               Antrean approval Lead:{" "}
-              <strong className="font-mono">{workload.pendingLeadApprovalsCount}</strong>
+              <strong className="font-mono">
+                {workload.pendingLeadApprovalsCount}
+              </strong>
             </li>
             <li>
               Bawahan langsung aktif:{" "}
-              <strong className="font-mono">{workload.directSubordinatesCount}</strong>
+              <strong className="font-mono">
+                {workload.directSubordinatesCount}
+              </strong>
             </li>
             <li>
               Tiket aktif ditugaskan:{" "}
-              <strong className="font-mono">{workload.assignedOpenTicketsCount}</strong>
+              <strong className="font-mono">
+                {workload.assignedOpenTicketsCount}
+              </strong>
             </li>
           </ul>
         </div>
@@ -117,6 +146,128 @@ export function OffboardingModal({
             <option value="terminated">Diberhentikan / PHK (Terminated)</option>
           </Select>
         </FormField>
+
+        {/* Clearance Checklist Aset (tampil saat Resigned / Terminated) */}
+        {isExit ? (
+          <div className="space-y-3 rounded-lg border border-slate-300 bg-slate-50 p-4 text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold text-slate-900">
+                <ClipboardText size={18} weight="regular" aria-hidden="true" />
+                <span>Clearance Checklist Aset</span>
+              </div>
+              <span className="font-mono text-xs font-semibold tabular-nums text-slate-700">
+                {clearance.totalClearanceItems} item
+              </span>
+            </div>
+
+            {clearance.totalClearanceItems === 0 ? (
+              <div className="flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">
+                <CheckCircle
+                  size={16}
+                  weight="regular"
+                  aria-hidden="true"
+                  className="shrink-0 text-emerald-700"
+                />
+                <span>
+                  Tidak ada tanggungan inventaris permanen maupun pinjaman aset
+                  aktif.
+                </span>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {clearance.permanentAssets.length > 0 ? (
+                  <div className="space-y-2">
+                    <p className="label-micro text-slate-600">
+                      Inventaris Permanen Milik Karyawan (
+                      {clearance.permanentAssets.length})
+                    </p>
+                    <ul className="space-y-1.5">
+                      {clearance.permanentAssets.map((asset) => (
+                        <li
+                          key={asset.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs"
+                        >
+                          <div>
+                            <p className="font-semibold text-slate-900">
+                              <span className="font-mono text-teal-800">
+                                {asset.code}
+                              </span>{" "}
+                              · {asset.name}
+                            </p>
+                            <p className="mt-0.5 flex items-center gap-1 text-slate-600">
+                              <MapPin
+                                size={12}
+                                weight="regular"
+                                aria-hidden="true"
+                              />
+                              <span>{asset.location ?? "Lokasi belum dicatat"}</span>
+                            </p>
+                          </div>
+                          <span className="rounded border border-teal-300 bg-teal-50 px-2 py-0.5 font-semibold text-teal-900">
+                            PIC Karyawan
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-sm font-medium text-teal-950">
+                      <input
+                        type="checkbox"
+                        name="pullPermanentInventoryToWarehouse"
+                        className="h-5 w-5 accent-teal-700"
+                      />
+                      <span>
+                        Tarik semua inventaris permanen ke gudang saat proses
+                        offboarding
+                      </span>
+                    </label>
+                  </div>
+                ) : null}
+
+                {clearance.activeLoans.length > 0 ? (
+                  <div className="space-y-2">
+                    <p className="label-micro text-red-700">
+                      Pinjaman Aset Pool Aktif / Terlambat (
+                      {clearance.activeLoans.length}) — Wajib Dikembalikan
+                    </p>
+                    <ul className="space-y-1.5">
+                      {clearance.activeLoans.map((loan) => (
+                        <li
+                          key={loan.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50/70 px-3 py-2 text-xs"
+                        >
+                          <div>
+                            <p className="font-semibold text-slate-900">
+                              <Package
+                                size={13}
+                                weight="regular"
+                                aria-hidden="true"
+                                className="mr-1 inline"
+                              />
+                              <span className="font-mono text-red-800">
+                                {loan.loanNo}
+                              </span>{" "}
+                              · {loan.assetName} ({loan.assetCode})
+                            </p>
+                            <p className="mt-0.5 font-mono text-[11px] text-slate-700">
+                              Jatuh tempo: {formatDateWib(loan.dateDue)}
+                            </p>
+                          </div>
+                          <StatusBadge domain="loan" status={loan.status} />
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            )}
+
+            <p className="text-xs text-slate-600">
+              Catatan: Aset fasilitas dengan PIC Divisi dikelola oleh Lead
+              departemen dan tidak masuk clearance resign perorangan.
+            </p>
+          </div>
+        ) : null}
 
         {isExit ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -183,10 +334,7 @@ export function OffboardingModal({
           />
         </FormField>
 
-        <FormField
-          id="ob-notes"
-          label="Catatan Tambahan HR (Privat)"
-        >
+        <FormField id="ob-notes" label="Catatan Tambahan HR (Privat)">
           <Textarea id="ob-notes" name="hrNotes" rows={2} />
         </FormField>
 
@@ -201,7 +349,9 @@ export function OffboardingModal({
             isLoading={isPending}
             loadingText="Memproses..."
           >
-            {isExit ? "Proses Offboarding & Cabut Sesi" : "Bekukan Akun & Cabut Sesi"}
+            {isExit
+              ? "Proses Offboarding & Cabut Sesi"
+              : "Bekukan Akun & Cabut Sesi"}
           </Button>
         </div>
       </form>

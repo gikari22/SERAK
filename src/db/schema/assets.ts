@@ -11,8 +11,12 @@ import {
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
-import { assetStatusEnum, loanStatusEnum } from "@/db/schema/enums";
-import { employees } from "@/db/schema/organization";
+import {
+  assetAllocationModeEnum,
+  assetStatusEnum,
+  loanStatusEnum,
+} from "@/db/schema/enums";
+import { departments, employees } from "@/db/schema/organization";
 
 export const assetCategories = pgTable("asset_categories", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -38,6 +42,19 @@ export const assets = pgTable("assets", {
   categoryId: uuid("category_id").references(() => assetCategories.id, {
     onDelete: "restrict",
   }),
+  allocationMode: assetAllocationModeEnum("allocation_mode")
+    .notNull()
+    .default("peminjaman"),
+  assignedEmployeeId: uuid("assigned_employee_id").references(
+    () => employees.id,
+    { onDelete: "set null" },
+  ),
+  ownerDepartmentId: uuid("owner_department_id").references(
+    () => departments.id,
+    { onDelete: "set null" },
+  ),
+  location: text("location"),
+  assignedAt: timestamp("assigned_at", { withTimezone: true }),
   status: assetStatusEnum("status").notNull().default("tersedia"),
   conditionNote: text("condition_note"),
   createdAt: timestamp("created_at", { withTimezone: true })

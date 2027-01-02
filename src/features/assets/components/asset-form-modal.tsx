@@ -12,21 +12,33 @@ import {
   type ErrorSummaryItem,
 } from "@/shared/ui";
 import type {
+  ApproverOption,
+  DepartmentOption,
+} from "@/features/employees/types";
+import type {
+  AssetAllocationMode,
   AssetCatalogItem,
   AssetCategoryRecord,
   AssetStatus,
+  InventoryPicType,
 } from "@/features/assets/types";
 
 export interface AssetFormModalProps {
   open: boolean;
   onClose: () => void;
   categories: readonly AssetCategoryRecord[];
+  employees: readonly ApproverOption[];
+  departments: readonly DepartmentOption[];
   editing: AssetCatalogItem | null;
   onSaveAsset: (payload: {
     id?: string;
     code: string;
     name: string;
     categoryId: string;
+    allocationMode: AssetAllocationMode;
+    assignedEmployeeId: string | null;
+    ownerDepartmentId: string | null;
+    location: string | null;
     status: AssetStatus;
     conditionNote: string;
   }) => void;
@@ -36,12 +48,20 @@ export function AssetFormModal({
   open,
   onClose,
   categories,
+  employees,
+  departments,
   editing,
   onSaveAsset,
 }: AssetFormModalProps) {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [categoryId, setCategoryId] = useState(categories[0]?.id ?? "");
+  const [allocationMode, setAllocationMode] =
+    useState<AssetAllocationMode>("peminjaman");
+  const [picType, setPicType] = useState<InventoryPicType>("unassigned");
+  const [assignedEmployeeId, setAssignedEmployeeId] = useState("");
+  const [ownerDepartmentId, setOwnerDepartmentId] = useState("");
+  const [location, setLocation] = useState("");
   const [status, setStatus] = useState<AssetStatus>("tersedia");
   const [conditionNote, setConditionNote] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -55,12 +75,32 @@ export function AssetFormModal({
       setCode(editing.code);
       setName(editing.name);
       setCategoryId(editing.categoryId);
+      setAllocationMode(editing.allocationMode);
+      if (editing.assignedEmployeeId) {
+        setPicType("employee");
+        setAssignedEmployeeId(editing.assignedEmployeeId);
+        setOwnerDepartmentId("");
+      } else if (editing.ownerDepartmentId) {
+        setPicType("department");
+        setOwnerDepartmentId(editing.ownerDepartmentId);
+        setAssignedEmployeeId("");
+      } else {
+        setPicType("unassigned");
+        setAssignedEmployeeId("");
+        setOwnerDepartmentId("");
+      }
+      setLocation(editing.location ?? "");
       setStatus(editing.status);
       setConditionNote(editing.conditionNote ?? "");
     } else {
       setCode("");
       setName("");
       setCategoryId(categories[0]?.id ?? "");
+      setAllocationMode("peminjaman");
+      setPicType("unassigned");
+      setAssignedEmployeeId("");
+      setOwnerDepartmentId("");
+      setLocation("");
       setStatus("tersedia");
       setConditionNote("");
     }
@@ -93,6 +133,19 @@ export function AssetFormModal({
       nextSummary.push({ fieldId: "asset-category", message: msg });
     }
 
+    if (allocationMode === "inventaris") {
+      if (picType === "employee" && !assignedEmployeeId) {
+        const msg = "Pilih karyawan PIC untuk aset inventaris ini.";
+        nextFieldErrors.assignedEmployeeId = msg;
+        nextSummary.push({ fieldId: "asset-pic-employee", message: msg });
+      }
+      if (picType === "department" && !ownerDepartmentId) {
+        const msg = "Pilih divisi PIC untuk aset fasilitas ini.";
+        nextFieldErrors.ownerDepartmentId = msg;
+        nextSummary.push({ fieldId: "asset-pic-department", message: msg });
+      }
+    }
+
     if (status === "rusak" && conditionNote.trim().length < 5) {
       const msg =
         "Isi catatan kondisi kerusakan minimal 5 karakter untuk aset rusak.";
@@ -106,12 +159,21 @@ export function AssetFormModal({
       return;
     }
 
-    // TODO: connect to Server Action
     onSaveAsset({
       id: editing?.id,
       code: code.trim().toUpperCase(),
       name: name.trim(),
       categoryId,
+      allocationMode: isCurrentlyBorrowed ? "peminjaman" : allocationMode,
+      assignedEmployeeId:
+        allocationMode === "inventaris" && picType === "employee"
+          ? assignedEmployeeId || null
+          : null,
+      ownerDepartmentId:
+        allocationMode === "inventaris" && picType === "department"
+          ? ownerDepartmentId || null
+          : null,
+      location: location.trim() || null,
       status: isCurrentlyBorrowed ? "dipinjam" : status,
       conditionNote: conditionNote.trim(),
     });
@@ -130,9 +192,36 @@ export function AssetFormModal({
         <ErrorSummary errors={summaryErrors} />
 
         <FormField
+          id="asset-allocation-mode"
+          label="Mode Aset"
+          hint={
+            isCurrentlyBorrowed
+              ? "Aset sedang dipinjam; selesaikan pengembalian sebelum mengubah mode."
+              : allocationMode === "inventaris"
+                ? "Inventaris permanen tidak bisa diajukan pinjam pool, tanpa jatuh tempo & denda."
+                : "Aset pool dapat dipinjam karyawan dengan jatuh tempo & aturan denda."
+          }
+          required
+        >
+          <Select
+            id="asset-allocation-mode"
+            value={allocationMode}
+            disabled={isCurrentlyBorrowed}
+            onChange={(e) =>
+              setAllocationMode(e.target.value as AssetAllocationMode)
+            }
+          >
+            <option value="peminjaman">Peminjaman Pool (Aset Pinjam)</option>
+            <option value="inventaris">
+              Inventaris Permanen / Fasilitas
+            </option>
+          </Select>
+        </FormField>
+
+        <FormField
           id="asset-code"
           label="Kode Aset ERP"
-          hint="Contoh: AST-IT-004 atau AST-WH-012"
+          hint="Contoh: AST-IT-004 atau INV-WH-001"
           required
           error={fieldErrors.code}
         >
@@ -158,7 +247,7 @@ export function AssetFormModal({
             value={name}
             hasError={Boolean(fieldErrors.name)}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Contoh: Barcode Scanner Honeywell 1472g"
+            placeholder="Contoh: Laptop Kerja ThinkPad / Timbangan Gudang"
             required
           />
         </FormField>
@@ -187,7 +276,7 @@ export function AssetFormModal({
 
           <FormField
             id="asset-status"
-            label="Status Aset"
+            label="Status Kondisi"
             hint={
               isCurrentlyBorrowed
                 ? "Aset sedang dipinjam; tidak dapat ditandai rusak."
@@ -200,7 +289,9 @@ export function AssetFormModal({
               disabled={isCurrentlyBorrowed}
               onChange={(e) => setStatus(e.target.value as AssetStatus)}
             >
-              <option value="tersedia">Tersedia</option>
+              <option value="tersedia">
+                {allocationMode === "inventaris" ? "Baik / Aktif" : "Tersedia"}
+              </option>
               {isCurrentlyBorrowed ? (
                 <option value="dipinjam">Dipinjam</option>
               ) : null}
@@ -208,6 +299,93 @@ export function AssetFormModal({
             </Select>
           </FormField>
         </div>
+
+        <FormField
+          id="asset-location"
+          label="Lokasi Fisik"
+          hint="Contoh: Meja Kerja WH-01, Gudang Utama Zona B, Pantry Lantai 2"
+        >
+          <Input
+            id="asset-location"
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            placeholder="Lokasi penempatan fisik aset..."
+          />
+        </FormField>
+
+        {allocationMode === "inventaris" ? (
+          <div className="space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-3.5">
+            <FormField
+              id="asset-pic-type"
+              label="Penanggung Jawab (PIC)"
+              hint="PIC Karyawan wajib masuk Clearance Resign. PIC Divisi dipegang Lead aktif divisi."
+            >
+              <Select
+                id="asset-pic-type"
+                value={picType}
+                onChange={(e) =>
+                  setPicType(e.target.value as InventoryPicType)
+                }
+              >
+                <option value="unassigned">
+                  Belum Ditugaskan (Di Gudang)
+                </option>
+                <option value="employee">Karyawan (Inventaris Pribadi)</option>
+                <option value="department">
+                  Divisi (Aset Fasilitas → Lead Departemen)
+                </option>
+              </Select>
+            </FormField>
+
+            {picType === "employee" ? (
+              <FormField
+                id="asset-pic-employee"
+                label="Pilih Karyawan PIC"
+                required
+                error={fieldErrors.assignedEmployeeId}
+              >
+                <Select
+                  id="asset-pic-employee"
+                  value={assignedEmployeeId}
+                  hasError={Boolean(fieldErrors.assignedEmployeeId)}
+                  onChange={(e) => setAssignedEmployeeId(e.target.value)}
+                  required
+                >
+                  <option value="">-- Pilih karyawan aktif --</option>
+                  {employees.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.fullName} ({emp.nik}) — {emp.departmentName}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            ) : null}
+
+            {picType === "department" ? (
+              <FormField
+                id="asset-pic-department"
+                label="Pilih Divisi PIC"
+                required
+                error={fieldErrors.ownerDepartmentId}
+              >
+                <Select
+                  id="asset-pic-department"
+                  value={ownerDepartmentId}
+                  hasError={Boolean(fieldErrors.ownerDepartmentId)}
+                  onChange={(e) => setOwnerDepartmentId(e.target.value)}
+                  required
+                >
+                  <option value="">-- Pilih divisi --</option>
+                  {departments.map((dept) => (
+                    <option key={dept.id} value={dept.id}>
+                      {dept.code} — {dept.name}
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+            ) : null}
+          </div>
+        ) : null}
 
         <FormField
           id="asset-condition"

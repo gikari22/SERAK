@@ -2,12 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import {
+  assignInventoryAssetSchema,
   borrowAssetSchema,
   createAssetSchema,
   returnAssetSchema,
   updateAssetSchema,
 } from "@/features/assets/schemas";
 import {
+  assertAssetBorrowable,
+  assignInventoryAsset,
   borrowAsset,
   createAsset,
   returnAsset,
@@ -107,9 +110,47 @@ export async function updateAssetAction(
 
     const updated = await updateAsset(actor, input);
     revalidatePath("/assets");
+    revalidatePath("/hr/employees");
     return {
       ok: true,
       message: `Data aset ${updated.code} berhasil diperbarui.`,
+    };
+  } catch (err) {
+    return toErrorResult(err);
+  }
+}
+
+export async function assignInventoryAssetAction(
+  input: unknown,
+): Promise<AssetActionResult> {
+  try {
+    const actor = await requireActiveEmployee();
+    if (isDemoMode()) {
+      assertDemoAssetManager(actor);
+      const parsed = assignInventoryAssetSchema.safeParse(input);
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues[0]?.message ??
+            "Data serah terima inventaris tidak valid",
+        );
+      }
+      const existing = DEMO_ASSETS.find(
+        (item) => item.id === parsed.data.assetId,
+      );
+      if (existing && existing.allocationMode !== "inventaris") {
+        throw new ValidationError(
+          "Serah terima PIC hanya berlaku untuk aset bermode Inventaris Permanen",
+        );
+      }
+      return { ok: true, message: DEMO_SIMULATED_ACTION_MESSAGE };
+    }
+
+    const updated = await assignInventoryAsset(actor, input);
+    revalidatePath("/assets");
+    revalidatePath("/hr/employees");
+    return {
+      ok: true,
+      message: `Penugasan inventaris ${updated.code} berhasil diperbarui.`,
     };
   } catch (err) {
     return toErrorResult(err);
@@ -129,12 +170,8 @@ export async function borrowAssetAction(
         );
       }
       const asset = DEMO_ASSETS.find((a) => a.id === parsed.data.assetId);
-      if (asset && asset.status !== "tersedia") {
-        throw new ValidationError(
-          asset.status === "dipinjam"
-            ? "Aset sedang dipinjam karyawan lain"
-            : "Aset sedang dalam status rusak dan tidak dapat dipinjam",
-        );
+      if (asset) {
+        assertAssetBorrowable(asset);
       }
       const category = asset
         ? DEMO_ASSET_CATEGORIES.find((c) => c.id === asset.categoryId)

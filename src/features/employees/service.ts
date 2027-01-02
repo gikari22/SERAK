@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   account,
+  assets,
   departments,
   employees,
   employmentHistories,
@@ -577,6 +578,53 @@ export async function changeEmployeeLifecycleStatus(
     const isExit =
       data.targetStatus === "resigned" || data.targetStatus === "terminated";
 
+    let pulledInventoryAssetCodes: string[] = [];
+    if (isExit && data.pullPermanentInventoryToWarehouse) {
+      const now = new Date();
+      const pulledAssets = await tx
+        .update(assets)
+        .set({
+          assignedEmployeeId: null,
+          assignedAt: null,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(assets.allocationMode, "inventaris"),
+            eq(assets.assignedEmployeeId, employeeId),
+          ),
+        )
+        .returning({
+          id: assets.id,
+          code: assets.code,
+          location: assets.location,
+        });
+
+      pulledInventoryAssetCodes = pulledAssets.map((a) => a.code);
+
+      for (const pulled of pulledAssets) {
+        await logAudit(
+          {
+            actorEmployeeId: actor.id,
+            actorRole: actor.role,
+            action: "ASSET_INVENTORY_PULL_OFFBOARDING",
+            entityType: "assets",
+            entityId: pulled.id,
+            beforeData: {
+              assignedEmployeeId: employeeId,
+              location: pulled.location,
+            },
+            afterData: {
+              assignedEmployeeId: null,
+              assignedAt: null,
+              reason: `Ditarik ke gudang saat offboarding karyawan (${data.targetStatus})`,
+            },
+          },
+          tx,
+        );
+      }
+    }
+
     await tx
       .update(employees)
       .set({
@@ -628,6 +676,9 @@ export async function changeEmployeeLifecycleStatus(
           rehireEligible: isExit ? (data.rehireEligible ?? "review") : null,
           reassignedTo: data.reassignToEmployeeId,
           autoCancelledRequests: data.autoCancelPendingRequests,
+          pullPermanentInventoryToWarehouse:
+            isExit && data.pullPermanentInventoryToWarehouse,
+          pulledInventoryAssetCodes,
           sessionsRevoked: revokedCount,
         },
       },

@@ -4,6 +4,10 @@ import {
   listAssetCategories,
   listAssetLoans,
 } from "@/features/assets/queries";
+import {
+  listActiveApproverCandidates,
+  listActiveDepartments,
+} from "@/features/employees/queries";
 import { getGlobalAssetLoanPolicy } from "@/features/settings/queries";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
 
@@ -12,13 +16,17 @@ export const dynamic = "force-dynamic";
 export default async function AssetsPage() {
   const actor = await requireActiveEmployee();
   const isRegularEmployee = actor.role === "employee";
+  const canManageAssets = actor.role === "hr_ga" || actor.role === "admin";
 
-  const [categories, assets, loans, globalPolicy] = await Promise.all([
-    listAssetCategories(),
-    listAssetCatalog(),
-    listAssetLoans(isRegularEmployee ? { employeeId: actor.id } : undefined),
-    getGlobalAssetLoanPolicy(),
-  ]);
+  const [categories, assets, loans, globalPolicy, employees, departments] =
+    await Promise.all([
+      listAssetCategories(),
+      listAssetCatalog(),
+      listAssetLoans(isRegularEmployee ? { employeeId: actor.id } : undefined),
+      getGlobalAssetLoanPolicy(),
+      canManageAssets ? listActiveApproverCandidates() : Promise.resolve([]),
+      canManageAssets ? listActiveDepartments() : Promise.resolve([]),
+    ]);
 
   const todayIso = new Date().toLocaleDateString("en-CA", {
     timeZone: "Asia/Jakarta",
@@ -30,6 +38,8 @@ export default async function AssetsPage() {
       categories={categories}
       assets={assets}
       loans={loans}
+      employees={employees}
+      departments={departments}
       globalPolicy={globalPolicy}
       todayIso={todayIso}
     />

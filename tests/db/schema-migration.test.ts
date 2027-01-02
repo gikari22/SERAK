@@ -41,6 +41,7 @@ const EXPECTED_ENUMS = [
   "employmentStatusEnum",
   "rehireStatusEnum",
   "assetStatusEnum",
+  "assetAllocationModeEnum",
   "loanStatusEnum",
   "requestTypeEnum",
   "requestStatusEnum",
@@ -70,7 +71,7 @@ function readAllMigrationsSql(): string {
 }
 
 describe("db/schema & offline SQL migrations", () => {
-  it("exports all 23 tables and 11 enums from src/db/schema/index.ts", () => {
+  it("exports all 23 tables and 12 enums from src/db/schema/index.ts", () => {
     const exportedTableNames = Object.values(schema)
       .filter((value) => isTable(value))
       .map((table) => getTableName(table));
@@ -88,6 +89,12 @@ describe("db/schema & offline SQL migrations", () => {
     expect(schema.assetCategories.maxLoanDaysOverride).toBeDefined();
     expect(schema.assetCategories.gracePeriodDaysOverride).toBeDefined();
     expect(schema.assetCategories.updatedAt).toBeDefined();
+
+    expect(schema.assets.allocationMode).toBeDefined();
+    expect(schema.assets.assignedEmployeeId).toBeDefined();
+    expect(schema.assets.ownerDepartmentId).toBeDefined();
+    expect(schema.assets.location).toBeDefined();
+    expect(schema.assets.assignedAt).toBeDefined();
   });
 
   it("includes required indexes, check constraints, and append-only audit_logs protection", () => {
@@ -113,6 +120,13 @@ describe("db/schema & offline SQL migrations", () => {
 
     // Unread notifications index
     expect(sql).toContain("idx_notifications_unread");
+
+    // Asset inventory allocation & PIC columns
+    expect(sql).toContain("asset_allocation_mode");
+    expect(sql).toContain("allocation_mode");
+    expect(sql).toContain("assigned_employee_id");
+    expect(sql).toContain("owner_department_id");
+    expect(sql).toContain("assigned_at");
 
     // Record chatter timeline composite index
     expect(sql).toContain("idx_record_notes_entity_timeline");

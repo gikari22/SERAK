@@ -5,7 +5,10 @@ import Link from "next/link";
 import {
   ArrowLeft,
   CheckCircle,
+  ClipboardText,
   Key,
+  MapPin,
+  Package,
   PencilSimple,
   Prohibit,
   UserCheck,
@@ -98,7 +101,7 @@ export function EmployeeDetailView({
     setFeedbackBanner(message);
   }
 
-  const { histories, workload, trackRecord } = detail;
+  const { histories, workload, clearance, trackRecord } = detail;
   const employee = currentEmployee;
   const canManageTarget = actorRole === "admin" || employee.role !== "admin";
   const isSelf = actorId === employee.id;
@@ -320,6 +323,113 @@ export function EmployeeDetailView({
         </CardBody>
       </Card>
 
+      {/* Inventaris Permanen & Clearance Aset */}
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ClipboardText
+                size={20}
+                weight="regular"
+                aria-hidden="true"
+                className="text-teal-700"
+              />
+              <h2 className="font-heading text-lg font-semibold text-slate-900">
+                Clearance Aset & Inventaris Karyawan
+              </h2>
+            </div>
+            <span className="font-mono text-xs font-semibold tabular-nums text-slate-600">
+              {clearance.permanentAssets.length} inventaris ·{" "}
+              {clearance.activeLoans.length} pinjaman aktif
+            </span>
+          </div>
+        </CardHeader>
+        <CardBody>
+          {clearance.totalClearanceItems === 0 ? (
+            <p className="text-sm text-slate-600">
+              Tidak ada inventaris permanen (PIC Karyawan) maupun pinjaman aset
+              pool yang sedang dipegang.
+            </p>
+          ) : (
+            <div className="space-y-4">
+              {clearance.permanentAssets.length > 0 ? (
+                <div className="space-y-2">
+                  <p className="label-micro text-slate-600">
+                    Inventaris Permanen di Tangan Karyawan
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {clearance.permanentAssets.map((asset) => (
+                      <div
+                        key={asset.id}
+                        className="rounded-lg border border-l-[3px] border-slate-200 border-l-teal-700 bg-slate-50 p-3 text-sm"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-semibold text-teal-800">
+                            {asset.code}
+                          </span>
+                          <span className="text-xs font-medium text-slate-600">
+                            {asset.categoryName}
+                          </span>
+                        </div>
+                        <p className="mt-1 font-semibold text-slate-900">
+                          {asset.name}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1 text-xs text-slate-600">
+                          <MapPin
+                            size={14}
+                            weight="regular"
+                            aria-hidden="true"
+                          />
+                          <span>{asset.location ?? "Lokasi belum dicatat"}</span>
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {clearance.activeLoans.length > 0 ? (
+                <div className="space-y-2">
+                  <p className="label-micro text-red-700">
+                    Pinjaman Aset Pool Aktif / Terlambat
+                  </p>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {clearance.activeLoans.map((loan) => (
+                      <div
+                        key={loan.id}
+                        className="rounded-lg border border-l-[3px] border-red-200 border-l-red-700 bg-red-50/60 p-3 text-sm"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-semibold text-red-800">
+                            {loan.loanNo}
+                          </span>
+                          <StatusBadge domain="loan" status={loan.status} />
+                        </div>
+                        <p className="mt-1 font-semibold text-slate-900">
+                          <Package
+                            size={14}
+                            weight="regular"
+                            aria-hidden="true"
+                            className="mr-1 inline"
+                          />
+                          {loan.assetName}{" "}
+                          <span className="font-mono text-xs text-slate-600">
+                            ({loan.assetCode})
+                          </span>
+                        </p>
+                        <p className="mt-1 font-mono text-xs text-slate-700">
+                          Jatuh tempo: {formatDateWib(loan.dateDue)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )}
+        </CardBody>
+      </Card>
+
       {/* Riwayat Periode Kerja */}
       <Card>
         <CardHeader>
@@ -436,6 +546,7 @@ export function EmployeeDetailView({
         employeeId={employee.id}
         employeeName={employee.fullName}
         workload={workload}
+        clearance={clearance}
         replacementCandidates={replacementCandidates}
       />
       <RehireModal
