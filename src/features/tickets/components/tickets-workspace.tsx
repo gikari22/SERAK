@@ -424,7 +424,7 @@ export function TicketsWorkspace({
       </div>
 
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 border-b border-slate-200/80 pb-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative">
           <label htmlFor="tickets-search" className="sr-only">
             Cari tiket, judul, PIC, atau referensi ERP
@@ -593,7 +593,7 @@ export function TicketsWorkspace({
         ]}
         renderMobileCard={({ ticket, slaStatus }) => (
           <div
-            className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${SLA_CARD_ACCENT[slaStatus]}`}
+            className={`border-l-[3px] border-slate-200 bg-white px-4 py-3.5 ${SLA_CARD_ACCENT[slaStatus]}`}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
               <span className="font-mono text-xs font-semibold tabular-nums text-teal-700">

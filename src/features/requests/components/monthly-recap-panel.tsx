@@ -427,7 +427,7 @@ export function MonthlyRecapPanel({
               },
             ]}
             renderMobileCard={(row) => (
-              <div className="rounded-lg border border-l-[3px] border-slate-200 border-l-teal-700 bg-white p-4">
+              <div className="border-l-[3px] border-slate-200 border-l-teal-700 bg-white px-4 py-3.5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <span className="font-mono text-xs font-semibold tabular-nums text-teal-700">
                     {row.request.requestNo}
@@ -541,7 +541,7 @@ export function MonthlyRecapPanel({
             renderMobileCard={(item) => {
               const summary = summarizePersonalNote(item.payload);
               return (
-                <div className="rounded-lg border border-l-[3px] border-slate-200 border-l-slate-500 bg-white p-4">
+                <div className="border-l-[3px] border-slate-200 border-l-slate-500 bg-white px-4 py-3.5">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <span className="font-mono text-xs font-semibold tabular-nums text-teal-700">
                       {item.requestNo}

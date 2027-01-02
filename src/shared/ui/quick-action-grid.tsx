@@ -62,53 +62,45 @@ export function QuickActionGrid({ items }: QuickActionGridProps) {
 
   return (
     <section aria-label="Pintasan aksi cepat">
-      <div className="mb-2.5 flex items-center justify-between gap-2">
-        <h2 className="label-micro text-slate-700">Akses Cepat Operasional</h2>
-        <span className="font-mono text-[11px] tabular-nums text-slate-500">
-          {items.length} modul aktif
-        </span>
-      </div>
+      <div className="overflow-hidden rounded-lg border border-slate-200/80 bg-white">
+        <ul className="-ml-px -mt-px grid grid-cols-3 sm:grid-cols-4">
+          {items.map((item) => {
+            const hasBadge =
+              typeof item.badgeCount === "number" && item.badgeCount > 0;
+            const badgeDisplay =
+              hasBadge && item.badgeCount! > 99
+                ? "99+"
+                : String(item.badgeCount ?? 0);
 
-      <ul className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 sm:gap-3.5">
-        {items.map((item) => {
-          const hasBadge =
-            typeof item.badgeCount === "number" && item.badgeCount > 0;
-          const badgeDisplay =
-            hasBadge && item.badgeCount! > 99
-              ? "99+"
-              : String(item.badgeCount ?? 0);
-
-          return (
-            <li key={item.id} className="min-w-0">
-              <Link
-                href={item.href}
-                className="group relative flex h-full min-h-24 flex-col items-center justify-center rounded-lg border border-slate-200 bg-white px-2 py-3 text-center transition-all hover:border-teal-700 hover:bg-teal-50/70 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 sm:min-h-20 sm:flex-row sm:items-center sm:justify-start sm:gap-3 sm:px-3.5 sm:py-3 sm:text-left"
+            return (
+              <li
+                key={item.id}
+                className="min-w-0 border-l border-t border-slate-200/80 bg-white"
               >
-                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-teal-200 bg-teal-50 text-teal-700 transition-colors group-hover:border-teal-700 group-hover:bg-teal-700 group-hover:text-white">
-                  <QuickActionIcon icon={item.icon} size={22} />
-                  {hasBadge ? (
-                    <span
-                      aria-label={item.badgeAriaLabel}
-                      className="absolute -right-2 -top-1.5 inline-flex min-w-5 items-center justify-center rounded-sm border border-amber-800 bg-amber-600 px-1 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-white"
-                    >
-                      {badgeDisplay}
-                    </span>
-                  ) : null}
-                </span>
-
-                <span className="mt-2 min-w-0 max-w-full sm:mt-0 sm:flex-1">
-                  <span className="block break-words text-xs font-semibold leading-snug text-slate-900 group-hover:text-teal-900 sm:truncate sm:text-sm">
+                <Link
+                  href={item.href}
+                  className="group relative flex h-full min-h-[4.25rem] flex-col items-center justify-center gap-1.5 px-2 py-2.5 text-center text-slate-700 transition-colors hover:bg-slate-50/80 hover:text-teal-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700 sm:min-h-14 sm:flex-row sm:justify-start sm:gap-2.5 sm:px-3.5 sm:text-left"
+                >
+                  <span className="relative flex shrink-0 items-center justify-center text-slate-500 transition-colors group-hover:text-teal-700">
+                    <QuickActionIcon icon={item.icon} size={20} />
+                    {hasBadge ? (
+                      <span
+                        aria-label={item.badgeAriaLabel}
+                        className="absolute -right-3 -top-2 inline-flex min-w-4 items-center justify-center rounded-sm bg-amber-600 px-1 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-white"
+                      >
+                        {badgeDisplay}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="block min-w-0 max-w-full break-words text-xs font-medium leading-tight sm:truncate sm:text-sm">
                     {item.label}
                   </span>
-                  <span className="mt-0.5 hidden truncate text-xs text-slate-600 sm:block">
-                    {item.subtitle}
-                  </span>
-                </span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </section>
   );
 }

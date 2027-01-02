@@ -162,7 +162,7 @@ export function EmployeeDirectory({
       ) : null}
 
       {/* Toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 md:flex-row md:items-end">
+      <div className="flex flex-col gap-3 bg-white px-4 py-3.5 md:flex-row md:items-end">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -314,7 +314,7 @@ export function EmployeeDirectory({
         ]}
         renderMobileCard={(item) => (
           <div
-            className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${STATUS_ACCENT[item.status] ?? "border-l-slate-400"}`}
+            className={`border-l-[3px] border-slate-200 bg-white px-4 py-3.5 ${STATUS_ACCENT[item.status] ?? "border-l-slate-400"}`}
           >
             <div className="flex items-start justify-between gap-2">
               <span className="font-mono text-xs font-semibold tabular-nums text-slate-600">

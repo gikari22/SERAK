@@ -10,3 +10,4 @@ export * from "@/shared/ui/drawer";
 export * from "@/shared/ui/responsive-data-list";
 export * from "@/shared/ui/quick-action-grid";
 export * from "@/shared/ui/portal-shell";
+export * from "@/shared/ui/metric-strip";

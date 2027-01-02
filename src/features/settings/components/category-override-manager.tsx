@@ -216,7 +216,7 @@ export function CategoryOverrideManager({
             },
           ]}
           renderMobileCard={(item) => (
-            <div className="rounded-xl border border-slate-200 bg-white p-4">
+            <div className="bg-white px-4 py-3.5">
               <p className="text-base font-semibold text-slate-900">
                 {item.name}
               </p>

@@ -9,7 +9,7 @@ import {
 } from "@phosphor-icons/react/ssr";
 import { formatDateWib } from "@/shared/lib/format";
 import { INDONESIAN_MONTH_NAMES } from "@/shared/lib/hr-rules";
-import { Card, CardBody, Select } from "@/shared/ui";
+import { Select } from "@/shared/ui";
 import { AssetStatusChart } from "@/features/analytics/components/asset-status-chart";
 import { CsvExportPanel } from "@/features/analytics/components/csv-export-panel";
 import { HrRequestTrendChart } from "@/features/analytics/components/hr-request-trend-chart";
@@ -55,20 +55,20 @@ export function DashboardAnalyticsSection({
       className="space-y-5"
     >
       {/* Header Analitik + Badge Scope + Pemilih Periode Cut-Off */}
-      <Card>
-        <CardBody className="space-y-4">
+      <div className="space-y-4">
+        <div className="space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="label-micro text-teal-800">
-                  SERAK v1.2 · Analitik & Ekspor
+                  Analitik & Ekspor
                 </p>
                 <span
                   className={[
                     "inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1 text-xs font-semibold",
                     scope.kind === "company"
                       ? "border-teal-700 bg-teal-50 text-teal-900"
-                      : "border-orange-500 bg-orange-50 text-orange-900",
+                      : "border-slate-300 bg-slate-50 text-slate-800",
                   ].join(" ")}
                 >
                   {scope.kind === "company" ? (
@@ -86,24 +86,16 @@ export function DashboardAnalyticsSection({
               >
                 Visualisasi Analitik Operasional
               </h2>
-              <p className="mt-0.5 text-sm text-slate-600">
-                {scope.kind === "company"
-                  ? "Agregasi lintas departemen berdasarkan periode tutup buku (cut-off) aktif."
-                  : `Menampilkan metrik khusus ${scope.badgeLabel} sesuai hak akses Atasan / Lead.`}
-              </p>
             </div>
 
             {/* Badge info rentang tanggal cut-off aktif */}
-            <div className="w-full rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5 sm:w-auto">
+            <div className="w-full border-l-2 border-slate-200 pl-3 sm:w-auto">
               <p className="label-micro text-slate-600">
                 Cut-Off Tutup Buku Tgl {payrollCutoffDay}
               </p>
               <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-slate-900">
                 {formatDateWib(selectedPeriod.startDate)} –{" "}
                 {formatDateWib(selectedPeriod.endDate)}
-              </p>
-              <p className="font-mono text-[11px] tabular-nums text-slate-600">
-                ({selectedPeriod.startDate} s.d. {selectedPeriod.endDate})
               </p>
             </div>
           </div>
@@ -182,8 +174,8 @@ export function DashboardAnalyticsSection({
               </span>
             </div>
           </div>
-        </CardBody>
-      </Card>
+        </div>
+      </div>
 
       {/* 4 Grafik Dr. Doom Green (1 kolom di mobile 360px, 2 kolom di desktop) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

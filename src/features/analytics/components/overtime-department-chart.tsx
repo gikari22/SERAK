@@ -44,7 +44,7 @@ export function OvertimeDepartmentChart({
       <CardBody className="space-y-4">
         {/* Ringkasan KPI Jam & Estimasi Biaya */}
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <div className="rounded-md border border-l-[3px] border-slate-200 border-l-teal-700 bg-slate-50 px-3.5 py-2.5">
+          <div className="border-l-2 border-l-teal-700 pl-3">
             <p className="label-micro text-slate-600">Total Jam Lembur</p>
             <p className="mt-1 font-mono text-xl font-bold tabular-nums text-teal-700">
               {summary.totalHours}
@@ -58,7 +58,7 @@ export function OvertimeDepartmentChart({
             </p>
           </div>
 
-          <div className="rounded-md border border-l-[3px] border-slate-200 border-l-orange-600 bg-slate-50 px-3.5 py-2.5">
+          <div className="border-l-2 border-l-orange-600 pl-3">
             <p className="label-micro text-slate-600">Total Estimasi Biaya</p>
             <p className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900">
               {formatRupiah(summary.totalEstimatedCostIdr)}
@@ -114,7 +114,7 @@ export function OvertimeDepartmentChart({
               return (
                 <li
                   key={dept.departmentId}
-                  className="rounded-md border border-slate-200 bg-white p-3"
+                  className="border-t border-slate-200/80 pt-3"
                 >
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">

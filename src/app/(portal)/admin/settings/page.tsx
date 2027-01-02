@@ -45,10 +45,6 @@ export default async function AdminSettingsPage() {
         <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900">
           Pengaturan Sistem
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Atur seluruh parameter operasional secara dinamis tanpa mengubah kode.
-          Setiap perubahan tercatat otomatis di audit log.
-        </p>
       </div>
 
       <GlobalModuleControlPanel
