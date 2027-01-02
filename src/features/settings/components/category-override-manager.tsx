@@ -14,7 +14,9 @@ import {
   Input,
   Modal,
   ResponsiveDataList,
+  Select,
 } from "@/shared/ui";
+import type { DepartmentOption } from "@/features/employees/types";
 import {
   resetAssetCategoryOverrideAction,
   saveAssetCategoryOverrideAction,
@@ -28,8 +30,10 @@ const INITIAL_STATE: SettingsActionState = {};
 
 export function CategoryOverrideManager({
   categories,
+  departments = [],
 }: {
   categories: AssetCategoryRecord[];
+  departments?: DepartmentOption[];
 }) {
   const [editing, setEditing] = useState<AssetCategoryRecord | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -167,6 +171,19 @@ export function CategoryOverrideManager({
                 ),
             },
             {
+              key: "maintenanceDept",
+              header: "Divisi Maintenance",
+              render: (item) =>
+                item.maintenanceDepartmentName ? (
+                  <span className="rounded-md border border-teal-300 bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-900">
+                    {item.maintenanceDepartmentCode ?? ""} —{" "}
+                    {item.maintenanceDepartmentName}
+                  </span>
+                ) : (
+                  <span className="text-xs text-slate-500">Belum diatur</span>
+                ),
+            },
+            {
               key: "actions",
               header: "Aksi",
               align: "right",
@@ -226,6 +243,14 @@ export function CategoryOverrideManager({
                     {item.gracePeriodDaysOverride !== null
                       ? `${item.gracePeriodDaysOverride} hari`
                       : "Default Global"}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-slate-500">Divisi maintenance</dt>
+                  <dd className="text-right font-medium text-teal-900">
+                    {item.maintenanceDepartmentCode
+                      ? `${item.maintenanceDepartmentCode} — ${item.maintenanceDepartmentName}`
+                      : "Belum diatur"}
                   </dd>
                 </div>
               </dl>
@@ -325,6 +350,25 @@ export function CategoryOverrideManager({
               defaultValue={editing?.gracePeriodDaysOverride ?? ""}
               className="font-mono"
             />
+          </FormField>
+
+          <FormField
+            id="catMaintDept"
+            label="Divisi Maintenance Default"
+            hint="Tujuan tiket perbaikan otomatis untuk aset dalam kategori ini"
+          >
+            <Select
+              id="catMaintDept"
+              name="maintenanceDepartmentId"
+              defaultValue={editing?.maintenanceDepartmentId ?? ""}
+            >
+              <option value="">-- Belum diatur --</option>
+              {departments.map((dept) => (
+                <option key={dept.id} value={dept.id}>
+                  {dept.code} — {dept.name}
+                </option>
+              ))}
+            </Select>
           </FormField>
 
           <div className="flex justify-end gap-2 pt-2">

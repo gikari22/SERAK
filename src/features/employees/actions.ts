@@ -224,6 +224,8 @@ export async function changeEmployeeStatusAction(
           formData.get("autoCancelPendingRequests") === "on",
         pullPermanentInventoryToWarehouse:
           formData.get("pullPermanentInventoryToWarehouse") === "on",
+        revokeActiveSubscriptionSeats:
+          formData.get("revokeActiveSubscriptionSeats") === "on",
         reassignToEmployeeId: getOptionalFormString(
           formData,
           "reassignToEmployeeId",
@@ -253,6 +255,8 @@ export async function changeEmployeeStatusAction(
         formData.get("autoCancelPendingRequests") === "on",
       pullPermanentInventoryToWarehouse:
         formData.get("pullPermanentInventoryToWarehouse") === "on",
+      revokeActiveSubscriptionSeats:
+        formData.get("revokeActiveSubscriptionSeats") === "on",
       reassignToEmployeeId: formData.get("reassignToEmployeeId"),
     });
     revalidatePath("/hr/employees");

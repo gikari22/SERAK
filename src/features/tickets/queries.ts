@@ -2,6 +2,7 @@ import { asc, desc, eq, inArray, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, type DbOrTx } from "@/db";
 import {
+  assets,
   departments,
   employees,
   systemSettings,
@@ -102,6 +103,11 @@ export async function listTickets(
       assigneeId: tickets.assigneeId,
       assigneeNik: assigneeEmp.nik,
       assigneeName: assigneeEmp.fullName,
+      linkedAssetId: tickets.linkedAssetId,
+      linkedAssetCode: assets.code,
+      linkedAssetName: assets.name,
+      linkedAssetStatus: assets.status,
+      linkedAssetLocation: assets.location,
       category: tickets.category,
       priority: tickets.priority,
       status: tickets.status,
@@ -120,6 +126,7 @@ export async function listTickets(
     .innerJoin(sourceDept, eq(tickets.sourceDepartmentId, sourceDept.id))
     .innerJoin(targetDept, eq(tickets.targetDepartmentId, targetDept.id))
     .leftJoin(assigneeEmp, eq(tickets.assigneeId, assigneeEmp.id))
+    .leftJoin(assets, eq(tickets.linkedAssetId, assets.id))
     .where(whereClause)
     .orderBy(desc(tickets.createdAt));
 
@@ -179,6 +186,17 @@ export async function listTickets(
     assigneeId: row.assigneeId ?? null,
     assigneeNik: row.assigneeNik ?? null,
     assigneeName: row.assigneeName ?? null,
+    linkedAssetId: row.linkedAssetId ?? null,
+    linkedAsset:
+      row.linkedAssetId && row.linkedAssetCode && row.linkedAssetName && row.linkedAssetStatus
+        ? {
+            id: row.linkedAssetId,
+            assetCode: row.linkedAssetCode,
+            name: row.linkedAssetName,
+            status: row.linkedAssetStatus,
+            location: row.linkedAssetLocation ?? null,
+          }
+        : null,
     category: row.category,
     priority: row.priority,
     status: row.status,

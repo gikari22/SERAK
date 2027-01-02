@@ -166,7 +166,13 @@ export async function upsertAssetCategoryOverride(
         dailyFineOverride: existing.dailyFineOverride,
         maxLoanDaysOverride: existing.maxLoanDaysOverride,
         gracePeriodDaysOverride: existing.gracePeriodDaysOverride,
+        maintenanceDepartmentId: existing.maintenanceDepartmentId,
       };
+
+      const nextMaintenanceDepartmentId =
+        data.maintenanceDepartmentId !== undefined
+          ? data.maintenanceDepartmentId
+          : existing.maintenanceDepartmentId;
 
       const [updated] = await tx
         .update(assetCategories)
@@ -175,6 +181,7 @@ export async function upsertAssetCategoryOverride(
           dailyFineOverride: fineString,
           maxLoanDaysOverride: data.maxLoanDaysOverride,
           gracePeriodDaysOverride: data.gracePeriodDaysOverride,
+          maintenanceDepartmentId: nextMaintenanceDepartmentId,
           updatedAt: new Date(),
         })
         .where(eq(assetCategories.id, data.id))
@@ -188,6 +195,7 @@ export async function upsertAssetCategoryOverride(
           dailyFineOverride: fineString,
           maxLoanDaysOverride: data.maxLoanDaysOverride,
           gracePeriodDaysOverride: data.gracePeriodDaysOverride,
+          maintenanceDepartmentId: data.maintenanceDepartmentId ?? null,
           updatedAt: new Date(),
         })
         .returning();
@@ -209,6 +217,7 @@ export async function upsertAssetCategoryOverride(
           dailyFineOverride: saved.dailyFineOverride,
           maxLoanDaysOverride: saved.maxLoanDaysOverride,
           gracePeriodDaysOverride: saved.gracePeriodDaysOverride,
+          maintenanceDepartmentId: saved.maintenanceDepartmentId,
         },
       },
       tx,
@@ -220,6 +229,7 @@ export async function upsertAssetCategoryOverride(
       dailyFineOverride: saved.dailyFineOverride,
       maxLoanDaysOverride: saved.maxLoanDaysOverride,
       gracePeriodDaysOverride: saved.gracePeriodDaysOverride,
+      maintenanceDepartmentId: saved.maintenanceDepartmentId ?? null,
       updatedAt: saved.updatedAt.toISOString(),
     };
   });

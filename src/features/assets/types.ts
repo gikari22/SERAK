@@ -38,6 +38,9 @@ export interface AssetCategoryRecord {
   dailyFineOverride: number | null;
   maxLoanDaysOverride: number | null;
   gracePeriodDaysOverride: number | null;
+  maintenanceDepartmentId?: string | null;
+  maintenanceDepartmentCode?: string | null;
+  maintenanceDepartmentName?: string | null;
 }
 
 export interface AssetCatalogItem {
@@ -53,6 +56,9 @@ export interface AssetCatalogItem {
   ownerDepartmentCode?: string | null;
   ownerDepartmentName: string | null;
   departmentLeadName: string | null;
+  maintenanceDepartmentId?: string | null;
+  maintenanceDepartmentCode?: string | null;
+  maintenanceDepartmentName?: string | null;
   location: string | null;
   assignedAt: string | null;
   status: AssetStatus;
@@ -60,6 +66,16 @@ export interface AssetCatalogItem {
   currentBorrowerName?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface MaintenanceTicketOutcome {
+  status: "created" | "reused" | "unconfigured";
+  ticketId: string | null;
+  ticketNo: string | null;
+  existingTicketNumber: string | null;
+  reused: boolean;
+  targetDepartmentId: string | null;
+  targetDepartmentName: string | null;
 }
 
 export interface AssetLoanRecord {

@@ -27,6 +27,10 @@ export const assetCategories = pgTable("asset_categories", {
   }),
   maxLoanDaysOverride: integer("max_loan_days_override"),
   gracePeriodDaysOverride: integer("grace_period_days_override"),
+  maintenanceDepartmentId: uuid("maintenance_department_id").references(
+    () => departments.id,
+    { onDelete: "set null" },
+  ),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -50,6 +54,10 @@ export const assets = pgTable("assets", {
     { onDelete: "set null" },
   ),
   ownerDepartmentId: uuid("owner_department_id").references(
+    () => departments.id,
+    { onDelete: "set null" },
+  ),
+  maintenanceDepartmentId: uuid("maintenance_department_id").references(
     () => departments.id,
     { onDelete: "set null" },
   ),

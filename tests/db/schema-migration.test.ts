@@ -26,6 +26,9 @@ const EXPECTED_TABLES = [
   "asset_categories",
   "assets",
   "asset_loans",
+  // Software Subscriptions & SaaS Licenses (2)
+  "software_subscriptions",
+  "subscription_seats",
   // HR Requests & Escalation (4)
   "leave_balances",
   "requests",
@@ -49,6 +52,9 @@ const EXPECTED_ENUMS = [
   "ticketStatusEnum",
   "employmentContractTypeEnum",
   "chatterEntityTypeEnum",
+  "subscriptionBillingCycleEnum",
+  "subscriptionStatusEnum",
+  "subscriptionSeatStatusEnum",
 ] as const;
 
 function readAllMigrationsSql(): string {
@@ -71,7 +77,7 @@ function readAllMigrationsSql(): string {
 }
 
 describe("db/schema & offline SQL migrations", () => {
-  it("exports all 23 tables and 12 enums from src/db/schema/index.ts", () => {
+  it("exports all 25 tables and 15 enums from src/db/schema/index.ts", () => {
     const exportedTableNames = Object.values(schema)
       .filter((value) => isTable(value))
       .map((table) => getTableName(table));
@@ -88,13 +94,33 @@ describe("db/schema & offline SQL migrations", () => {
     expect(schema.assetCategories.dailyFineOverride).toBeDefined();
     expect(schema.assetCategories.maxLoanDaysOverride).toBeDefined();
     expect(schema.assetCategories.gracePeriodDaysOverride).toBeDefined();
+    expect(schema.assetCategories.maintenanceDepartmentId).toBeDefined();
     expect(schema.assetCategories.updatedAt).toBeDefined();
 
     expect(schema.assets.allocationMode).toBeDefined();
     expect(schema.assets.assignedEmployeeId).toBeDefined();
     expect(schema.assets.ownerDepartmentId).toBeDefined();
+    expect(schema.assets.maintenanceDepartmentId).toBeDefined();
     expect(schema.assets.location).toBeDefined();
     expect(schema.assets.assignedAt).toBeDefined();
+
+    expect(schema.tickets.linkedAssetId).toBeDefined();
+
+    expect(schema.softwareSubscriptions.name).toBeDefined();
+    expect(schema.softwareSubscriptions.vendor).toBeDefined();
+    expect(schema.softwareSubscriptions.billingCycle).toBeDefined();
+    expect(schema.softwareSubscriptions.costPerCycle).toBeDefined();
+    expect(schema.softwareSubscriptions.totalSeats).toBeDefined();
+    expect(schema.softwareSubscriptions.renewalDate).toBeDefined();
+    expect(schema.softwareSubscriptions.ownerDepartmentId).toBeDefined();
+    expect(schema.softwareSubscriptions.picEmployeeId).toBeDefined();
+
+    expect(schema.subscriptionSeats.subscriptionId).toBeDefined();
+    expect(schema.subscriptionSeats.employeeId).toBeDefined();
+    expect(schema.subscriptionSeats.accountEmail).toBeDefined();
+    expect(schema.subscriptionSeats.status).toBeDefined();
+    expect(schema.subscriptionSeats.revokedAt).toBeDefined();
+    expect(schema.subscriptionSeats.revokedBy).toBeDefined();
   });
 
   it("includes required indexes, check constraints, and append-only audit_logs protection", () => {
@@ -131,6 +157,19 @@ describe("db/schema & offline SQL migrations", () => {
     // Record chatter timeline composite index
     expect(sql).toContain("idx_record_notes_entity_timeline");
 
+    // v1.5 Maintenance routing, ticket-asset link, and SaaS subscriptions
+    expect(sql).toContain("maintenance_department_id");
+    expect(sql).toContain("linked_asset_id");
+    expect(sql).toContain("idx_tickets_linked_asset_id");
+    expect(sql).toContain("subscription_billing_cycle");
+    expect(sql).toContain("subscription_status");
+    expect(sql).toContain("subscription_seat_status");
+    expect(sql).toContain("software_subscriptions");
+    expect(sql).toContain("subscription_seats");
+    expect(sql).toContain("idx_unique_active_subscription_seat");
+    expect(sql).toContain("chk_subscription_cost_non_negative");
+    expect(sql).toContain("chk_subscription_total_seats_positive");
+
     // Double append-only protection on audit_logs (REVOKE + TRIGGER)
     expect(sql).toMatch(/REVOKE UPDATE,\s*DELETE ON "audit_logs" FROM PUBLIC/i);
     expect(sql).toContain("trg_audit_logs_append_only");
@@ -151,6 +190,8 @@ describe("db/schema & offline SQL migrations", () => {
       '"requests"',
       '"tickets"',
       '"audit_logs"',
+      '"software_subscriptions"',
+      '"subscription_seats"',
     ];
 
     for (const statement of statements) {

@@ -143,7 +143,9 @@ describe("v1.4 Inventaris Permanen, Aset Fasilitas & Clearance Resign", () => {
       );
 
       expect(clearance.totalClearanceItems).toBe(
-        clearance.permanentAssets.length + clearance.activeLoans.length,
+        clearance.permanentAssets.length +
+          clearance.activeLoans.length +
+          clearance.activeSubscriptionSeats.length,
       );
     });
 

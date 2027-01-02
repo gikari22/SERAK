@@ -1,24 +1,361 @@
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/db";
 import { assetCategories, assetLoans, assets } from "@/db/schema/assets";
 import { departments, employees } from "@/db/schema/organization";
+import { tickets } from "@/db/schema/tickets";
 import { getGlobalAssetLoanPolicy } from "@/features/settings/queries";
 import { resolveEffectiveAssetLoanPolicy } from "@/features/settings/service";
 import type { EffectiveAssetLoanPolicy } from "@/features/settings/types";
+import { getTicketSlaHours } from "@/features/tickets/queries";
 import {
   approveLoanSchema,
   assignInventoryAssetSchema,
   borrowAssetSchema,
   cancelOrRejectLoanSchema,
   createAssetSchema,
+  reportAssetMaintenanceSchema,
   returnAssetSchema,
   updateAssetSchema,
 } from "@/features/assets/schemas";
-import type { AssetAllocationMode, AssetStatus } from "@/features/assets/types";
+import type {
+  AssetAllocationMode,
+  AssetStatus,
+  MaintenanceTicketOutcome,
+} from "@/features/assets/types";
 import { logAudit } from "@/shared/lib/audit";
 import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
+import { createNotification } from "@/shared/lib/notifications";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
 import { nextDocNumber } from "@/shared/lib/sequences";
+
+const ACTIVE_TICKET_STATUSES = ["open", "in_progress", "waiting"] as const;
+
+/**
+ * Resolver murni penentu divisi tujuan maintenance:
+ * Prioritaskan override per unit aset, fallback ke default kategori aset,
+ * atau `null` bila keduanya belum dikonfigurasi.
+ */
+export function resolveMaintenanceDepartmentId(
+  asset: { maintenanceDepartmentId?: string | null },
+  category?: { maintenanceDepartmentId?: string | null } | null,
+): string | null {
+  return asset.maintenanceDepartmentId ?? category?.maintenanceDepartmentId ?? null;
+}
+
+export function buildMaintenanceTicketDescription(params: {
+  assetCode: string;
+  assetName: string;
+  location: string | null;
+  lastHolderLabel: string | null;
+  issueDescription: string;
+}): string {
+  return [
+    `Kode Aset: ${params.assetCode}`,
+    `Nama Aset: ${params.assetName}`,
+    `Lokasi: ${params.location ?? "Belum dicatat"}`,
+    `PIC / Peminjam Terakhir: ${params.lastHolderLabel ?? "Tidak ada catatan PIC/peminjam"}`,
+    "",
+    "Kronologi Kerusakan:",
+    params.issueDescription.trim(),
+  ].join("\n");
+}
+
+export interface MaintenanceTicketDeps {
+  findActiveTicketForAsset: (assetId: string) => Promise<{
+    id: string;
+    ticketNo: string;
+    targetDepartmentId: string;
+    targetDepartmentName: string | null;
+  } | null>;
+  findActiveDepartment: (departmentId: string) => Promise<{
+    id: string;
+    name: string;
+  } | null>;
+  resolveLastHolderLabel: () => Promise<string | null>;
+  createMaintenanceTicket: (input: {
+    targetDepartmentId: string;
+    title: string;
+    description: string;
+  }) => Promise<{ id: string; ticketNo: string }>;
+  notifyDepartment: (input: {
+    departmentId: string;
+    ticketNo: string;
+  }) => Promise<void>;
+}
+
+export async function orchestrateAssetMaintenanceTicket(
+  params: {
+    asset: {
+      id: string;
+      code: string;
+      name: string;
+      location: string | null;
+      maintenanceDepartmentId?: string | null;
+    };
+    category?: { maintenanceDepartmentId?: string | null } | null;
+    issueDescription: string;
+  },
+  deps: MaintenanceTicketDeps,
+): Promise<MaintenanceTicketOutcome> {
+  // 1. Anti-Duplicate Guard: cek tiket aktif untuk aset yang sama
+  const existingTicket = await deps.findActiveTicketForAsset(params.asset.id);
+  if (existingTicket) {
+    return {
+      status: "reused",
+      ticketId: existingTicket.id,
+      ticketNo: existingTicket.ticketNo,
+      existingTicketNumber: existingTicket.ticketNo,
+      reused: true,
+      targetDepartmentId: existingTicket.targetDepartmentId,
+      targetDepartmentName: existingTicket.targetDepartmentName,
+    };
+  }
+
+  // 2. Resolver divisi tujuan maintenance
+  const targetDepartmentId = resolveMaintenanceDepartmentId(
+    params.asset,
+    params.category,
+  );
+  if (!targetDepartmentId) {
+    return {
+      status: "unconfigured",
+      ticketId: null,
+      ticketNo: null,
+      existingTicketNumber: null,
+      reused: false,
+      targetDepartmentId: null,
+      targetDepartmentName: null,
+    };
+  }
+
+  const targetDept = await deps.findActiveDepartment(targetDepartmentId);
+  if (!targetDept) {
+    return {
+      status: "unconfigured",
+      ticketId: null,
+      ticketNo: null,
+      existingTicketNumber: null,
+      reused: false,
+      targetDepartmentId: null,
+      targetDepartmentName: null,
+    };
+  }
+
+  const lastHolderLabel = await deps.resolveLastHolderLabel();
+  const title = `Maintenance Aset: ${params.asset.code} — ${params.asset.name}`.slice(
+    0,
+    180,
+  );
+  const description = buildMaintenanceTicketDescription({
+    assetCode: params.asset.code,
+    assetName: params.asset.name,
+    location: params.asset.location,
+    lastHolderLabel,
+    issueDescription: params.issueDescription,
+  });
+
+  const created = await deps.createMaintenanceTicket({
+    targetDepartmentId: targetDept.id,
+    title,
+    description,
+  });
+
+  await deps.notifyDepartment({
+    departmentId: targetDept.id,
+    ticketNo: created.ticketNo,
+  });
+
+  return {
+    status: "created",
+    ticketId: created.id,
+    ticketNo: created.ticketNo,
+    existingTicketNumber: null,
+    reused: false,
+    targetDepartmentId: targetDept.id,
+    targetDepartmentName: targetDept.name,
+  };
+}
+
+export async function ensureAssetMaintenanceTicket(
+  tx: DbOrTx,
+  actor: ActiveEmployeeSession,
+  params: {
+    asset: {
+      id: string;
+      code: string;
+      name: string;
+      location: string | null;
+      assignedEmployeeId: string | null;
+      ownerDepartmentId: string | null;
+      maintenanceDepartmentId: string | null;
+    };
+    category: { maintenanceDepartmentId: string | null } | null;
+    issueDescription: string;
+  },
+): Promise<MaintenanceTicketOutcome> {
+  return orchestrateAssetMaintenanceTicket(params, {
+    findActiveTicketForAsset: async (assetId) => {
+      const [row] = await tx
+        .select({
+          id: tickets.id,
+          ticketNo: tickets.ticketNo,
+          targetDepartmentId: tickets.targetDepartmentId,
+          targetDepartmentName: departments.name,
+        })
+        .from(tickets)
+        .leftJoin(departments, eq(tickets.targetDepartmentId, departments.id))
+        .where(
+          and(
+            eq(tickets.linkedAssetId, assetId),
+            inArray(tickets.status, [...ACTIVE_TICKET_STATUSES]),
+          ),
+        )
+        .orderBy(desc(tickets.createdAt))
+        .limit(1);
+
+      return row
+        ? {
+            id: row.id,
+            ticketNo: row.ticketNo,
+            targetDepartmentId: row.targetDepartmentId,
+            targetDepartmentName: row.targetDepartmentName ?? null,
+          }
+        : null;
+    },
+    findActiveDepartment: async (departmentId) => {
+      const [dept] = await tx
+        .select({
+          id: departments.id,
+          name: departments.name,
+          isActive: departments.isActive,
+        })
+        .from(departments)
+        .where(eq(departments.id, departmentId))
+        .limit(1);
+
+      if (!dept || !dept.isActive) {
+        return null;
+      }
+      return { id: dept.id, name: dept.name };
+    },
+    resolveLastHolderLabel: async () => {
+      if (params.asset.assignedEmployeeId) {
+        const [emp] = await tx
+          .select({ fullName: employees.fullName, nik: employees.nik })
+          .from(employees)
+          .where(eq(employees.id, params.asset.assignedEmployeeId))
+          .limit(1);
+        if (emp) {
+          return `${emp.fullName} (${emp.nik}) [PIC Inventaris]`;
+        }
+      }
+      if (params.asset.ownerDepartmentId) {
+        const [dept] = await tx
+          .select({ code: departments.code, name: departments.name })
+          .from(departments)
+          .where(eq(departments.id, params.asset.ownerDepartmentId))
+          .limit(1);
+        if (dept) {
+          return `Divisi ${dept.code} — ${dept.name} [Aset Fasilitas]`;
+        }
+      }
+      const [lastLoan] = await tx
+        .select({
+          borrowerName: employees.fullName,
+          borrowerNik: employees.nik,
+          loanNo: assetLoans.loanNo,
+        })
+        .from(assetLoans)
+        .innerJoin(employees, eq(assetLoans.employeeId, employees.id))
+        .where(eq(assetLoans.assetId, params.asset.id))
+        .orderBy(desc(assetLoans.createdAt))
+        .limit(1);
+      if (lastLoan) {
+        return `${lastLoan.borrowerName} (${lastLoan.borrowerNik}) · ${lastLoan.loanNo}`;
+      }
+      return null;
+    },
+    createMaintenanceTicket: async ({
+      targetDepartmentId,
+      title,
+      description,
+    }) => {
+      const now = new Date();
+      const slaHours = await getTicketSlaHours(tx);
+      const slaDueAt = new Date(now.getTime() + slaHours.high * 3_600_000);
+      const ticketNo = await nextDocNumber("TKT", { executor: tx });
+
+      const [created] = await tx
+        .insert(tickets)
+        .values({
+          ticketNo,
+          reporterId: actor.id,
+          sourceDepartmentId: actor.departmentId,
+          targetDepartmentId,
+          linkedAssetId: params.asset.id,
+          category: "Maintenance Aset",
+          priority: "high",
+          status: "open",
+          title,
+          description,
+          slaDueAt,
+        })
+        .returning({
+          id: tickets.id,
+          ticketNo: tickets.ticketNo,
+        });
+
+      if (!created) {
+        throw new Error("Gagal membuat tiket maintenance otomatis.");
+      }
+
+      await logAudit(
+        {
+          actorEmployeeId: actor.id,
+          actorRole: actor.role,
+          action: "ASSET_MAINTENANCE_TICKET_CREATED",
+          entityType: "ticket",
+          entityId: created.id,
+          afterData: {
+            ticketNo: created.ticketNo,
+            linkedAssetId: params.asset.id,
+            assetCode: params.asset.code,
+            priority: "high",
+            targetDepartmentId,
+          },
+        },
+        tx,
+      );
+
+      return created;
+    },
+    notifyDepartment: async ({ departmentId, ticketNo }) => {
+      const recipients = await tx
+        .select({ id: employees.id })
+        .from(employees)
+        .where(
+          and(
+            eq(employees.departmentId, departmentId),
+            eq(employees.status, "active"),
+          ),
+        );
+
+      const snippet = params.issueDescription.trim().slice(0, 120);
+      for (const recipient of recipients) {
+        await createNotification(
+          {
+            employeeId: recipient.id,
+            type: "ticket_maintenance",
+            title: `Tiket Maintenance Aset ${ticketNo}`,
+            message: `${params.asset.code} (${params.asset.name}) dilaporkan rusak: ${snippet}`,
+            targetUrl: "/tickets",
+          },
+          tx,
+        );
+      }
+    },
+  });
+}
 
 function assertAssetManager(actor: ActiveEmployeeSession): void {
   if (actor.role !== "admin" && actor.role !== "hr_ga") {
@@ -166,6 +503,7 @@ export async function createAsset(
         allocationMode: data.allocationMode,
         assignedEmployeeId,
         ownerDepartmentId,
+        maintenanceDepartmentId: data.maintenanceDepartmentId ?? null,
         location: data.location ?? null,
         assignedAt,
         conditionNote: data.conditionNote ?? null,
@@ -187,6 +525,7 @@ export async function createAsset(
           allocationMode: created.allocationMode,
           assignedEmployeeId: created.assignedEmployeeId,
           ownerDepartmentId: created.ownerDepartmentId,
+          maintenanceDepartmentId: created.maintenanceDepartmentId,
           location: created.location,
           status: created.status,
         },
@@ -268,6 +607,10 @@ export async function updateAsset(
         allocationMode: data.allocationMode,
         assignedEmployeeId: nextAssignedEmployeeId,
         ownerDepartmentId: nextOwnerDepartmentId,
+        maintenanceDepartmentId:
+          data.maintenanceDepartmentId !== undefined
+            ? data.maintenanceDepartmentId
+            : existing.maintenanceDepartmentId,
         location: data.location ?? null,
         assignedAt: nextAssignedAt,
         conditionNote: data.conditionNote ?? null,
@@ -293,6 +636,7 @@ export async function updateAsset(
           allocationMode: existing.allocationMode,
           assignedEmployeeId: existing.assignedEmployeeId,
           ownerDepartmentId: existing.ownerDepartmentId,
+          maintenanceDepartmentId: existing.maintenanceDepartmentId,
           location: existing.location,
           status: existing.status,
           conditionNote: existing.conditionNote,
@@ -303,6 +647,7 @@ export async function updateAsset(
           allocationMode: updated.allocationMode,
           assignedEmployeeId: updated.assignedEmployeeId,
           ownerDepartmentId: updated.ownerDepartmentId,
+          maintenanceDepartmentId: updated.maintenanceDepartmentId,
           location: updated.location,
           status: updated.status,
           conditionNote: updated.conditionNote,
@@ -322,7 +667,33 @@ export async function updateAsset(
       });
     }
 
-    return updated;
+    let maintenanceTicket: MaintenanceTicketOutcome | null = null;
+    if (updated.status === "rusak" && existing.status !== "rusak") {
+      const category = updated.categoryId
+        ? ((
+            await tx
+              .select({
+                maintenanceDepartmentId:
+                  assetCategories.maintenanceDepartmentId,
+              })
+              .from(assetCategories)
+              .where(eq(assetCategories.id, updated.categoryId))
+              .limit(1)
+          )[0] ?? null)
+        : null;
+
+      maintenanceTicket = await ensureAssetMaintenanceTicket(tx, actor, {
+        asset: updated,
+        category,
+        issueDescription:
+          updated.conditionNote ?? "Aset ditandai rusak oleh admin/HR.",
+      });
+    }
+
+    return {
+      ...updated,
+      maintenanceTicket,
+    };
   });
 }
 
@@ -816,14 +1187,151 @@ export async function returnAsset(
       tx,
     );
 
+    let maintenanceTicket: MaintenanceTicketOutcome | null = null;
     if (data.markAsDamaged) {
       await autoCancelPendingDrafts(tx, {
         assetId: asset.id,
         reason: "Dibatalkan otomatis: aset dikembalikan dalam kondisi rusak",
         actor,
       });
+
+      maintenanceTicket = await ensureAssetMaintenanceTicket(tx, actor, {
+        asset,
+        category: category
+          ? { maintenanceDepartmentId: category.maintenanceDepartmentId }
+          : null,
+        issueDescription:
+          data.conditionNote ?? "Aset dikembalikan dalam kondisi rusak.",
+      });
     }
 
-    return updatedLoan;
+    return {
+      ...updatedLoan,
+      maintenanceTicket,
+    };
+  });
+}
+
+export function assertCanReportAssetMaintenance(
+  actor: ActiveEmployeeSession,
+  asset: {
+    allocationMode: AssetAllocationMode;
+    assignedEmployeeId: string | null;
+    ownerDepartmentId: string | null;
+  },
+): void {
+  if (actor.role === "admin" || actor.role === "hr_ga") {
+    return;
+  }
+  if (asset.allocationMode === "peminjaman") {
+    return;
+  }
+  if (
+    actor.role === "lead" &&
+    (asset.assignedEmployeeId === actor.id ||
+      (asset.ownerDepartmentId === actor.departmentId &&
+        !asset.assignedEmployeeId))
+  ) {
+    return;
+  }
+  if (asset.assignedEmployeeId === actor.id) {
+    return;
+  }
+  throw new ForbiddenError(
+    "FORBIDDEN",
+    "Anda tidak memiliki akses untuk melaporkan kerusakan aset inventaris ini",
+  );
+}
+
+export async function reportAssetMaintenance(
+  actor: ActiveEmployeeSession,
+  rawInput: unknown,
+) {
+  const parsed = reportAssetMaintenanceSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new ValidationError(
+      parsed.error.issues[0]?.message ?? "Laporan kerusakan aset tidak valid",
+    );
+  }
+
+  const db = getDb();
+  const data = parsed.data;
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(assets)
+      .where(eq(assets.id, data.assetId))
+      .for("update")
+      .limit(1);
+
+    if (!existing) {
+      throw new ValidationError("Aset tidak ditemukan");
+    }
+
+    assertCanReportAssetMaintenance(actor, existing);
+
+    const now = new Date();
+    const nextStatus = existing.status === "dipinjam" ? "dipinjam" : "rusak";
+
+    const [updated] = await tx
+      .update(assets)
+      .set({
+        status: nextStatus,
+        conditionNote: data.issueDescription,
+        updatedAt: now,
+      })
+      .where(eq(assets.id, existing.id))
+      .returning();
+
+    await logAudit(
+      {
+        actorEmployeeId: actor.id,
+        actorRole: actor.role,
+        action: "ASSET_REPORT_MAINTENANCE",
+        entityType: "assets",
+        entityId: updated.id,
+        beforeData: {
+          status: existing.status,
+          conditionNote: existing.conditionNote,
+        },
+        afterData: {
+          status: updated.status,
+          conditionNote: updated.conditionNote,
+        },
+      },
+      tx,
+    );
+
+    if (nextStatus === "rusak") {
+      await autoCancelPendingDrafts(tx, {
+        assetId: updated.id,
+        reason: "Dibatalkan otomatis: aset dilaporkan rusak / maintenance",
+        actor,
+      });
+    }
+
+    const category = updated.categoryId
+      ? ((
+          await tx
+            .select({
+              maintenanceDepartmentId: assetCategories.maintenanceDepartmentId,
+            })
+            .from(assetCategories)
+            .where(eq(assetCategories.id, updated.categoryId))
+            .limit(1)
+        )[0] ?? null)
+      : null;
+
+    const maintenanceTicket = await ensureAssetMaintenanceTicket(tx, actor, {
+      asset: updated,
+      category,
+      issueDescription: data.issueDescription,
+    });
+
+    return {
+      asset: updated,
+      maintenanceTicket,
+    };
   });
 }

@@ -39,6 +39,14 @@ export interface TicketCommentItem {
   createdAt: string;
 }
 
+export interface TicketLinkedAssetSummary {
+  id: string;
+  assetCode: string;
+  name: string;
+  status: "tersedia" | "dipinjam" | "rusak";
+  location: string | null;
+}
+
 export interface TicketItem {
   id: string;
   ticketNo: string;
@@ -53,6 +61,8 @@ export interface TicketItem {
   assigneeId: string | null;
   assigneeNik: string | null;
   assigneeName: string | null;
+  linkedAssetId?: string | null;
+  linkedAsset?: TicketLinkedAssetSummary | null;
   category: string;
   priority: TicketPriority;
   status: TicketStatus;

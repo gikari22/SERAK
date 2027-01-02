@@ -7,10 +7,12 @@ import {
   Check,
   ClockCounterClockwise,
   Copy,
+  MapPin,
   Paperclip,
   PaperPlaneRight,
   Trash,
   UploadSimple,
+  Wrench,
 } from "@phosphor-icons/react/ssr";
 import type { UserRole } from "@/shared/constants/roles";
 import { formatDateTimeWib } from "@/shared/lib/format";
@@ -251,7 +253,34 @@ export function TicketDetailDrawer({
 
           {/* Body stub */}
           <div className="space-y-4 bg-slate-50/70 p-4 text-sm">
-            <p className="leading-relaxed text-slate-800">
+            {ticket.linkedAsset ? (
+              <div className="rounded-md border border-l-[3px] border-teal-300 border-l-teal-700 bg-white p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-teal-800">
+                    <Wrench size={14} weight="regular" aria-hidden="true" />
+                    <span>Aset Tertaut</span>
+                  </div>
+                  <StatusBadge
+                    domain="asset"
+                    status={ticket.linkedAsset.status}
+                  />
+                </div>
+                <p className="mt-1 font-semibold text-slate-900">
+                  <span className="font-mono text-xs text-teal-800">
+                    {ticket.linkedAsset.assetCode}
+                  </span>{" "}
+                  · {ticket.linkedAsset.name}
+                </p>
+                <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-600">
+                  <MapPin size={13} weight="regular" aria-hidden="true" />
+                  <span>
+                    {ticket.linkedAsset.location ?? "Lokasi belum dicatat"}
+                  </span>
+                </p>
+              </div>
+            ) : null}
+
+            <p className="whitespace-pre-line leading-relaxed text-slate-800">
               {ticket.description}
             </p>
 
