@@ -150,6 +150,7 @@ export const offboardingSchema = z.object({
     .optional()
     .transform((v) => (v ? v : null)),
   autoCancelPendingRequests: z.boolean().default(false),
+  pullPermanentInventoryToWarehouse: z.boolean().default(false),
   reassignToEmployeeId: z
     .string()
     .trim()

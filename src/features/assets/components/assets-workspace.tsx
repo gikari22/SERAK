@@ -4,13 +4,18 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowCounterClockwise,
+  ArrowsLeftRight,
+  Buildings,
   ChatCircleText,
   CheckCircle,
   MagnifyingGlass,
+  MapPin,
   Package,
   PencilSimple,
   Plus,
   Printer,
+  User,
+  Warehouse,
   WarningOctagon,
 } from "@phosphor-icons/react/ssr";
 import type { AssetLoanPolicySetting } from "@/shared/constants/defaults";
@@ -30,26 +35,35 @@ import {
 } from "@/shared/ui";
 import { RecordChatter } from "@/features/chatter/components/record-chatter";
 import {
+  assignInventoryAssetAction,
   borrowAssetAction,
   createAssetAction,
   returnAssetAction,
   updateAssetAction,
 } from "@/features/assets/actions";
 import { AssetFormModal } from "@/features/assets/components/asset-form-modal";
+import { AssignInventoryModal } from "@/features/assets/components/assign-inventory-modal";
 import { BorrowAssetModal } from "@/features/assets/components/borrow-asset-modal";
 import { LoanPrintPreviewModal } from "@/features/assets/components/loan-print-preview-modal";
 import { ReturnAssetModal } from "@/features/assets/components/return-asset-modal";
 import { calculateLoanFinePreview } from "@/features/assets/mock-data";
 import type {
+  AssetAllocationMode,
   AssetCatalogItem,
   AssetCategoryRecord,
   AssetLoanRecord,
   AssetStatus,
   CatalogStatusFilter,
+  InventoryPicFilter,
+  InventoryPicType,
   LoanStatusFilter,
 } from "@/features/assets/types";
+import type {
+  ApproverOption,
+  DepartmentOption,
+} from "@/features/employees/types";
 
-type AssetsTab = "catalog" | "loans";
+type AssetsTab = "catalog" | "inventory" | "loans";
 
 const ASSET_CARD_ACCENT: Record<string, string> = {
   tersedia: "border-l-emerald-700",
@@ -71,6 +85,8 @@ export function AssetsWorkspace({
   categories,
   assets: initialAssets,
   loans: initialLoans,
+  employees,
+  departments,
   globalPolicy,
   todayIso,
 }: {
@@ -78,11 +94,14 @@ export function AssetsWorkspace({
   categories: AssetCategoryRecord[];
   assets: AssetCatalogItem[];
   loans: AssetLoanRecord[];
+  employees: ApproverOption[];
+  departments: DepartmentOption[];
   globalPolicy: AssetLoanPolicySetting;
   todayIso: string;
 }) {
   const router = useRouter();
   const canManageAssets = actor.role === "hr_ga" || actor.role === "admin";
+  const isLead = actor.role === "lead";
 
   const [assets, setAssets] = useState<AssetCatalogItem[]>(initialAssets);
   const [loans, setLoans] = useState<AssetLoanRecord[]>(initialLoans);
@@ -100,6 +119,8 @@ export function AssetsWorkspace({
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [catalogStatusFilter, setCatalogStatusFilter] =
     useState<CatalogStatusFilter>("all");
+  const [inventoryPicFilter, setInventoryPicFilter] =
+    useState<InventoryPicFilter>("all");
   const [loanStatusFilter, setLoanStatusFilter] =
     useState<LoanStatusFilter>("all");
 
@@ -119,6 +140,9 @@ export function AssetsWorkspace({
   const [editingAsset, setEditingAsset] = useState<AssetCatalogItem | null>(
     null,
   );
+  const [assignTarget, setAssignTarget] = useState<AssetCatalogItem | null>(
+    null,
+  );
   const [chatterAsset, setChatterAsset] = useState<AssetCatalogItem | null>(
     null,
   );
@@ -129,9 +153,42 @@ export function AssetsWorkspace({
     [categories],
   );
 
-  const availableAssets = useMemo(
-    () => assets.filter((item) => item.status === "tersedia"),
+  const employeeMap = useMemo(
+    () => new Map(employees.map((emp) => [emp.id, emp])),
+    [employees],
+  );
+
+  const departmentMap = useMemo(
+    () => new Map(departments.map((dept) => [dept.id, dept])),
+    [departments],
+  );
+
+  const poolAssets = useMemo(
+    () => assets.filter((item) => item.allocationMode === "peminjaman"),
     [assets],
+  );
+
+  const visibleInventoryAssets = useMemo(() => {
+    const inventoryOnly = assets.filter(
+      (item) => item.allocationMode === "inventaris",
+    );
+    if (canManageAssets) {
+      return inventoryOnly;
+    }
+    if (isLead) {
+      return inventoryOnly.filter(
+        (item) =>
+          item.assignedEmployeeId === actor.id ||
+          (item.ownerDepartmentId === actor.departmentId &&
+            !item.assignedEmployeeId),
+      );
+    }
+    return inventoryOnly.filter((item) => item.assignedEmployeeId === actor.id);
+  }, [assets, canManageAssets, isLead, actor.id, actor.departmentId]);
+
+  const availableAssets = useMemo(
+    () => poolAssets.filter((item) => item.status === "tersedia"),
+    [poolAssets],
   );
 
   const isLoanOverdue = useCallback(
@@ -168,11 +225,15 @@ export function AssetsWorkspace({
     [activeLoanByAssetId, isLoanOverdue],
   );
 
-  // Ringkasan angka atas
+  // Ringkasan angka atas (aset pool peminjaman)
   const summary = useMemo(() => {
-    const availableCount = assets.filter((a) => a.status === "tersedia").length;
-    const borrowedCount = assets.filter((a) => a.status === "dipinjam").length;
-    const damagedCount = assets.filter((a) => a.status === "rusak").length;
+    const availableCount = poolAssets.filter(
+      (a) => a.status === "tersedia",
+    ).length;
+    const borrowedCount = poolAssets.filter(
+      (a) => a.status === "dipinjam",
+    ).length;
+    const damagedCount = poolAssets.filter((a) => a.status === "rusak").length;
     const overdueLoans = loans.filter((l) => isLoanOverdue(l));
     const runningFineTotal = overdueLoans.reduce((total, loan) => {
       const preview = calculateLoanFinePreview({
@@ -191,11 +252,11 @@ export function AssetsWorkspace({
       overdueCount: overdueLoans.length,
       runningFineTotal,
     };
-  }, [assets, loans, categoryMap, globalPolicy, todayIso, isLoanOverdue]);
+  }, [poolAssets, loans, categoryMap, globalPolicy, todayIso, isLoanOverdue]);
 
   const filteredAssets = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return assets.filter((asset) => {
+    return poolAssets.filter((asset) => {
       if (categoryFilter !== "all" && asset.categoryId !== categoryFilter) {
         return false;
       }
@@ -208,18 +269,48 @@ export function AssetsWorkspace({
       }
       if (q) {
         const hay =
-          `${asset.code} ${asset.name} ${asset.categoryName} ${asset.conditionNote ?? ""}`.toLowerCase();
+          `${asset.code} ${asset.name} ${asset.categoryName} ${asset.location ?? ""} ${asset.conditionNote ?? ""}`.toLowerCase();
         return hay.includes(q);
       }
       return true;
     });
   }, [
-    assets,
+    poolAssets,
     search,
     categoryFilter,
     catalogStatusFilter,
     getCatalogDisplayStatus,
   ]);
+
+  const filteredInventoryAssets = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return visibleInventoryAssets.filter((asset) => {
+      if (categoryFilter !== "all" && asset.categoryId !== categoryFilter) {
+        return false;
+      }
+      if (inventoryPicFilter === "employee" && !asset.assignedEmployeeId) {
+        return false;
+      }
+      if (
+        inventoryPicFilter === "department" &&
+        (!asset.ownerDepartmentId || Boolean(asset.assignedEmployeeId))
+      ) {
+        return false;
+      }
+      if (
+        inventoryPicFilter === "unassigned" &&
+        (Boolean(asset.assignedEmployeeId) || Boolean(asset.ownerDepartmentId))
+      ) {
+        return false;
+      }
+      if (q) {
+        const hay =
+          `${asset.code} ${asset.name} ${asset.categoryName} ${asset.location ?? ""} ${asset.assignedEmployeeName ?? ""} ${asset.ownerDepartmentCode ?? ""} ${asset.ownerDepartmentName ?? ""} ${asset.departmentLeadName ?? ""} ${asset.conditionNote ?? ""}`.toLowerCase();
+        return hay.includes(q);
+      }
+      return true;
+    });
+  }, [visibleInventoryAssets, search, categoryFilter, inventoryPicFilter]);
 
   const filteredLoans = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -377,6 +468,10 @@ export function AssetsWorkspace({
     code: string;
     name: string;
     categoryId: string;
+    allocationMode: AssetAllocationMode;
+    assignedEmployeeId: string | null;
+    ownerDepartmentId: string | null;
+    location: string | null;
     status: AssetStatus;
     conditionNote: string;
   }) {
@@ -387,6 +482,10 @@ export function AssetsWorkspace({
           code: payload.code,
           name: payload.name,
           categoryId: payload.categoryId || null,
+          allocationMode: payload.allocationMode,
+          assignedEmployeeId: payload.assignedEmployeeId,
+          ownerDepartmentId: payload.ownerDepartmentId,
+          location: payload.location,
           status: payload.status === "dipinjam" ? undefined : payload.status,
           conditionNote: payload.conditionNote || null,
         })
@@ -394,6 +493,10 @@ export function AssetsWorkspace({
           code: payload.code,
           name: payload.name,
           categoryId: payload.categoryId || null,
+          allocationMode: payload.allocationMode,
+          assignedEmployeeId: payload.assignedEmployeeId,
+          ownerDepartmentId: payload.ownerDepartmentId,
+          location: payload.location,
           conditionNote: payload.conditionNote || null,
         });
 
@@ -405,6 +508,18 @@ export function AssetsWorkspace({
     if (isDemoMode()) {
       const nowIso = new Date().toISOString();
       const cat = categoryMap.get(payload.categoryId);
+      const assignedEmp = payload.assignedEmployeeId
+        ? employeeMap.get(payload.assignedEmployeeId)
+        : null;
+      const ownerDept = payload.ownerDepartmentId
+        ? departmentMap.get(payload.ownerDepartmentId)
+        : null;
+      const deptLead = ownerDept
+        ? employees.find(
+            (e) => e.role === "lead" && e.departmentName === ownerDept.name,
+          )
+        : null;
+
       if (payload.id) {
         setAssets((prev) =>
           prev.map((a) =>
@@ -415,6 +530,21 @@ export function AssetsWorkspace({
                   name: payload.name.trim(),
                   categoryId: payload.categoryId || a.categoryId,
                   categoryName: cat?.name ?? a.categoryName,
+                  allocationMode: payload.allocationMode,
+                  assignedEmployeeId: payload.assignedEmployeeId,
+                  assignedEmployeeName: assignedEmp?.fullName ?? null,
+                  ownerDepartmentId: payload.ownerDepartmentId,
+                  ownerDepartmentCode: ownerDept?.code ?? null,
+                  ownerDepartmentName: ownerDept?.name ?? null,
+                  departmentLeadName:
+                    ownerDept && !assignedEmp
+                      ? (deptLead?.fullName ?? null)
+                      : null,
+                  location: payload.location,
+                  assignedAt:
+                    payload.assignedEmployeeId || payload.ownerDepartmentId
+                      ? (a.assignedAt ?? nowIso)
+                      : null,
                   status:
                     payload.status === "dipinjam" ? a.status : payload.status,
                   conditionNote: payload.conditionNote || null,
@@ -425,11 +555,24 @@ export function AssetsWorkspace({
         );
       } else {
         const created: AssetCatalogItem = {
-          id: "00000000-0000-4000-8000-000000009906",
+          id: `00000000-0000-4000-8000-${String(Date.now()).slice(-12)}`,
           code: payload.code.trim().toUpperCase(),
           name: payload.name.trim(),
           categoryId: payload.categoryId || categories[0]?.id || "",
           categoryName: cat?.name ?? "Umum",
+          allocationMode: payload.allocationMode,
+          assignedEmployeeId: payload.assignedEmployeeId,
+          assignedEmployeeName: assignedEmp?.fullName ?? null,
+          ownerDepartmentId: payload.ownerDepartmentId,
+          ownerDepartmentCode: ownerDept?.code ?? null,
+          ownerDepartmentName: ownerDept?.name ?? null,
+          departmentLeadName:
+            ownerDept && !assignedEmp ? (deptLead?.fullName ?? null) : null,
+          location: payload.location,
+          assignedAt:
+            payload.assignedEmployeeId || payload.ownerDepartmentId
+              ? nowIso
+              : null,
           status: "tersedia",
           conditionNote: payload.conditionNote || null,
           currentBorrowerName: null,
@@ -438,6 +581,76 @@ export function AssetsWorkspace({
         };
         setAssets((prev) => [created, ...prev]);
       }
+      return;
+    }
+    router.refresh();
+  }
+
+  async function handleAssignInventory(payload: {
+    assetId: string;
+    picType: InventoryPicType;
+    assignedEmployeeId: string | null;
+    ownerDepartmentId: string | null;
+    location: string | null;
+    note: string | null;
+  }) {
+    setErrorBanner(null);
+    const res = await assignInventoryAssetAction(payload);
+    if (!res.ok) {
+      setErrorBanner(res.error);
+      return;
+    }
+    setFeedbackBanner(res.message);
+    if (isDemoMode()) {
+      const nowIso = new Date().toISOString();
+      const assignedEmp = payload.assignedEmployeeId
+        ? employeeMap.get(payload.assignedEmployeeId)
+        : null;
+      const ownerDept = payload.ownerDepartmentId
+        ? departmentMap.get(payload.ownerDepartmentId)
+        : null;
+      const deptLead = ownerDept
+        ? employees.find(
+            (e) => e.role === "lead" && e.departmentName === ownerDept.name,
+          )
+        : null;
+
+      setAssets((prev) =>
+        prev.map((a) =>
+          a.id === payload.assetId
+            ? {
+                ...a,
+                assignedEmployeeId:
+                  payload.picType === "employee"
+                    ? payload.assignedEmployeeId
+                    : null,
+                assignedEmployeeName:
+                  payload.picType === "employee"
+                    ? (assignedEmp?.fullName ?? null)
+                    : null,
+                ownerDepartmentId:
+                  payload.picType === "department"
+                    ? payload.ownerDepartmentId
+                    : null,
+                ownerDepartmentCode:
+                  payload.picType === "department"
+                    ? (ownerDept?.code ?? null)
+                    : null,
+                ownerDepartmentName:
+                  payload.picType === "department"
+                    ? (ownerDept?.name ?? null)
+                    : null,
+                departmentLeadName:
+                  payload.picType === "department"
+                    ? (deptLead?.fullName ?? null)
+                    : null,
+                location: payload.location,
+                assignedAt: payload.picType === "unassigned" ? null : nowIso,
+                updatedAt: nowIso,
+              }
+            : a,
+        ),
+      );
       return;
     }
     router.refresh();
@@ -592,7 +805,26 @@ export function AssetsWorkspace({
           <Package size={18} weight="regular" aria-hidden="true" />
           <span>Katalog Aset</span>
           <span className="font-mono text-xs tabular-nums opacity-85">
-            ({assets.length})
+            ({poolAssets.length})
+          </span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "inventory"}
+          onClick={() => setTab("inventory")}
+          className={[
+            "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-semibold transition-colors",
+            tab === "inventory"
+              ? "border-teal-700 bg-teal-700 text-white"
+              : "border-slate-300 bg-white text-slate-800 hover:bg-teal-50",
+          ].join(" ")}
+        >
+          <MapPin size={18} weight="regular" aria-hidden="true" />
+          <span>Inventaris & Lokasi</span>
+          <span className="font-mono text-xs tabular-nums opacity-85">
+            ({visibleInventoryAssets.length})
           </span>
         </button>
 
@@ -620,7 +852,7 @@ export function AssetsWorkspace({
       <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-3">
         <div className="relative">
           <label htmlFor="assets-search" className="sr-only">
-            Cari kode aset, nama aset, atau nomor pinjaman
+            Cari kode aset, nama aset, lokasi, PIC, atau nomor pinjaman
           </label>
           <MagnifyingGlass
             size={18}
@@ -634,8 +866,10 @@ export function AssetsWorkspace({
             onChange={(e) => setSearch(e.target.value)}
             placeholder={
               tab === "catalog"
-                ? "Cari kode ERP atau nama aset..."
-                : "Cari PINJ/2026, kode, peminjam..."
+                ? "Cari kode ERP atau nama aset pool..."
+                : tab === "inventory"
+                  ? "Cari kode, nama aset, lokasi, atau PIC..."
+                  : "Cari PINJ/2026, kode, peminjam..."
             }
             className="pl-10"
           />
@@ -668,6 +902,37 @@ export function AssetsWorkspace({
             <option value="terlambat">Terlambat</option>
             <option value="rusak">Rusak</option>
           </Select>
+        ) : tab === "inventory" ? (
+          canManageAssets ? (
+            <Select
+              aria-label="Filter tipe PIC inventaris"
+              value={inventoryPicFilter}
+              onChange={(e) =>
+                setInventoryPicFilter(e.target.value as InventoryPicFilter)
+              }
+            >
+              <option value="all">Semua Tipe PIC</option>
+              <option value="employee">PIC Karyawan</option>
+              <option value="department">PIC Divisi</option>
+              <option value="unassigned">Di Gudang / Belum Ditugaskan</option>
+            </Select>
+          ) : isLead ? (
+            <Select
+              aria-label="Filter kepemilikan inventaris"
+              value={inventoryPicFilter}
+              onChange={(e) =>
+                setInventoryPicFilter(e.target.value as InventoryPicFilter)
+              }
+            >
+              <option value="all">Semua (Saya & Divisi)</option>
+              <option value="employee">Inventaris di Tangan Saya</option>
+              <option value="department">Aset Fasilitas Divisi Saya</option>
+            </Select>
+          ) : (
+            <div className="flex items-center rounded-md border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700">
+              Inventaris di Tangan Saya
+            </div>
+          )
         ) : (
           <Select
             aria-label="Filter status peminjaman"
@@ -923,6 +1188,284 @@ export function AssetsWorkspace({
                       onClick={() => setReturnTarget(activeLoan)}
                     >
                       Kembalikan
+                    </Button>
+                  ) : null}
+                  {canManageAssets ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setEditingAsset(item);
+                        setIsAssetModalOpen(true);
+                      }}
+                    >
+                      <PencilSimple
+                        size={16}
+                        weight="regular"
+                        aria-hidden="true"
+                      />
+                      <span>Edit</span>
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="flex-1"
+                    onClick={() => setChatterAsset(item)}
+                  >
+                    <ChatCircleText
+                      size={16}
+                      weight="regular"
+                      aria-hidden="true"
+                    />
+                    <span>Detail & Chatter</span>
+                  </Button>
+                </div>
+              </div>
+            );
+          }}
+        />
+      ) : tab === "inventory" ? (
+        <ResponsiveDataList
+          items={filteredInventoryAssets}
+          keyExtractor={(item) => item.id}
+          emptyState={
+            <EmptyState
+              icon={<MapPin size={36} weight="regular" />}
+              title={
+                canManageAssets
+                  ? "Belum ada aset inventaris yang cocok"
+                  : isLead
+                    ? "Belum ada inventaris pribadi atau fasilitas divisi"
+                    : "Belum ada inventaris permanen di tangan Anda"
+              }
+              description={
+                canManageAssets
+                  ? "Tambahkan aset bermode Inventaris Permanen atau ubah filter PIC/pencarian."
+                  : "Aset kerja permanen yang ditugaskan oleh HR/GA akan tampil otomatis di sini."
+              }
+            />
+          }
+          columns={[
+            {
+              key: "code",
+              header: "Kode Aset",
+              render: (item) => (
+                <span className="font-mono text-xs font-semibold tabular-nums text-slate-900">
+                  {item.code}
+                </span>
+              ),
+            },
+            {
+              key: "name",
+              header: "Nama Aset & Kategori",
+              render: (item) => (
+                <div>
+                  <p className="font-semibold text-slate-900">{item.name}</p>
+                  <p className="text-xs text-slate-600">{item.categoryName}</p>
+                </div>
+              ),
+            },
+            {
+              key: "pic",
+              header: "Penanggung Jawab (PIC)",
+              render: (item) =>
+                item.assignedEmployeeId ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-teal-300 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+                    <User size={14} weight="regular" aria-hidden="true" />
+                    <span>
+                      Karyawan: {item.assignedEmployeeName ?? "Terdaftar"}
+                    </span>
+                  </span>
+                ) : item.ownerDepartmentId ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-900">
+                    <Buildings size={14} weight="regular" aria-hidden="true" />
+                    <span>
+                      Divisi{" "}
+                      {item.ownerDepartmentCode ?? item.ownerDepartmentName} ·
+                      Lead: {item.departmentLeadName ?? "Belum ada"}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                    <Warehouse size={14} weight="regular" aria-hidden="true" />
+                    <span>Di Gudang / Belum Ditugaskan</span>
+                  </span>
+                ),
+            },
+            {
+              key: "location",
+              header: "Lokasi Fisik",
+              render: (item) => (
+                <div className="flex items-start gap-1.5 text-sm text-slate-800">
+                  <MapPin
+                    size={16}
+                    weight="regular"
+                    aria-hidden="true"
+                    className="mt-0.5 shrink-0 text-slate-500"
+                  />
+                  <div>
+                    <p className="font-medium">
+                      {item.location ?? "Belum dicatat"}
+                    </p>
+                    {item.status === "rusak" ? (
+                      <div className="mt-1">
+                        <StatusBadge domain="asset" status="rusak" />
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              ),
+            },
+            {
+              key: "actions",
+              header: "Aksi",
+              align: "right",
+              render: (item) => (
+                <div className="flex flex-wrap justify-end gap-2">
+                  {canManageAssets ? (
+                    <Button
+                      size="sm"
+                      onClick={() => setAssignTarget(item)}
+                    >
+                      <ArrowsLeftRight
+                        size={16}
+                        weight="regular"
+                        aria-hidden="true"
+                      />
+                      <span>Serah Terima / Ubah PIC</span>
+                    </Button>
+                  ) : null}
+                  {canManageAssets ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        setEditingAsset(item);
+                        setIsAssetModalOpen(true);
+                      }}
+                    >
+                      <PencilSimple
+                        size={16}
+                        weight="regular"
+                        aria-hidden="true"
+                      />
+                      <span>Edit</span>
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setChatterAsset(item)}
+                  >
+                    <ChatCircleText
+                      size={16}
+                      weight="regular"
+                      aria-hidden="true"
+                    />
+                    <span>Detail & Chatter</span>
+                  </Button>
+                </div>
+              ),
+            },
+          ]}
+          renderMobileCard={(item) => {
+            const accentClass =
+              item.status === "rusak"
+                ? "border-l-rose-700"
+                : item.assignedEmployeeId
+                  ? "border-l-teal-700"
+                  : item.ownerDepartmentId
+                    ? "border-l-sky-600"
+                    : "border-l-slate-400";
+
+            return (
+              <div
+                className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${accentClass}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-mono text-xs font-semibold tabular-nums text-slate-600">
+                    {item.code}
+                  </span>
+                  {item.status === "rusak" ? (
+                    <StatusBadge domain="asset" status="rusak" />
+                  ) : (
+                    <span className="inline-flex items-center rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900">
+                      Inventaris
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-1.5 text-base font-semibold text-slate-900">
+                  {item.name}
+                </p>
+                <p className="text-xs text-slate-600">{item.categoryName}</p>
+
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  {item.assignedEmployeeId ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-teal-300 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900">
+                      <User size={14} weight="regular" aria-hidden="true" />
+                      <span>
+                        Karyawan: {item.assignedEmployeeName ?? "Terdaftar"}
+                      </span>
+                    </span>
+                  ) : item.ownerDepartmentId ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-sky-300 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-900">
+                      <Buildings
+                        size={14}
+                        weight="regular"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Divisi{" "}
+                        {item.ownerDepartmentCode ?? item.ownerDepartmentName} ·
+                        Lead: {item.departmentLeadName ?? "Belum ada"}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                      <Warehouse
+                        size={14}
+                        weight="regular"
+                        aria-hidden="true"
+                      />
+                      <span>Di Gudang / Belum Ditugaskan</span>
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-700">
+                  <MapPin
+                    size={14}
+                    weight="regular"
+                    aria-hidden="true"
+                    className="shrink-0 text-slate-500"
+                  />
+                  <span>
+                    Lokasi:{" "}
+                    <strong>{item.location ?? "Belum dicatat"}</strong>
+                  </span>
+                </p>
+
+                {item.conditionNote ? (
+                  <p className="mt-1.5 text-xs text-slate-600">
+                    {item.conditionNote}
+                  </p>
+                ) : null}
+
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+                  {canManageAssets ? (
+                    <Button
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => setAssignTarget(item)}
+                    >
+                      <ArrowsLeftRight
+                        size={16}
+                        weight="regular"
+                        aria-hidden="true"
+                      />
+                      <span>Serah Terima / PIC</span>
                     </Button>
                   ) : null}
                   {canManageAssets ? (
@@ -1237,8 +1780,21 @@ export function AssetsWorkspace({
             setEditingAsset(null);
           }}
           categories={categories}
+          employees={employees}
+          departments={departments}
           editing={editingAsset}
           onSaveAsset={handleSaveAsset}
+        />
+      ) : null}
+
+      {canManageAssets ? (
+        <AssignInventoryModal
+          open={Boolean(assignTarget)}
+          onClose={() => setAssignTarget(null)}
+          asset={assignTarget}
+          employees={employees}
+          departments={departments}
+          onSubmitAssign={handleAssignInventory}
         />
       ) : null}
 
@@ -1284,27 +1840,72 @@ export function AssetsWorkspace({
                   </dd>
                 </div>
                 <div>
-                  <dt className="label-micro text-slate-500">
-                    Tarif Denda Keterlambatan
-                  </dt>
-                  <dd className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
-                    {formatRupiah(
-                      categoryMap.get(chatterAsset.categoryId)
-                        ?.dailyFineOverride ?? globalPolicy.defaultDailyFine,
-                    )}
-                    /hari
+                  <dt className="label-micro text-slate-500">Mode Aset</dt>
+                  <dd className="mt-0.5 font-semibold text-slate-900">
+                    {chatterAsset.allocationMode === "inventaris"
+                      ? "Inventaris Permanen"
+                      : "Peminjaman Pool"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="label-micro text-slate-500">
-                    Peminjam Aktif Saat Ini
-                  </dt>
+                  <dt className="label-micro text-slate-500">Lokasi Fisik</dt>
                   <dd className="mt-0.5 font-semibold text-slate-900">
-                    {chatterAsset.currentBorrowerName ??
-                      activeLoanByAssetId.get(chatterAsset.id)?.borrowerName ??
-                      "Tidak sedang dipinjam"}
+                    {chatterAsset.location ?? "Belum dicatat"}
                   </dd>
                 </div>
+                {chatterAsset.allocationMode === "inventaris" ? (
+                  <>
+                    <div>
+                      <dt className="label-micro text-slate-500">
+                        Penanggung Jawab (PIC)
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-slate-900">
+                        {chatterAsset.assignedEmployeeId
+                          ? `Karyawan: ${chatterAsset.assignedEmployeeName ?? "-"}`
+                          : chatterAsset.ownerDepartmentId
+                            ? `Divisi ${chatterAsset.ownerDepartmentCode ?? chatterAsset.ownerDepartmentName} · Lead: ${chatterAsset.departmentLeadName ?? "Belum ada"}`
+                            : "Di Gudang / Belum Ditugaskan"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="label-micro text-slate-500">
+                        Tanggal Serah Terima
+                      </dt>
+                      <dd className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
+                        {chatterAsset.assignedAt
+                          ? formatDateWib(chatterAsset.assignedAt.slice(0, 10))
+                          : "-"}
+                      </dd>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <dt className="label-micro text-slate-500">
+                        Tarif Denda Keterlambatan
+                      </dt>
+                      <dd className="mt-0.5 font-mono font-semibold tabular-nums text-slate-900">
+                        {formatRupiah(
+                          categoryMap.get(chatterAsset.categoryId)
+                            ?.dailyFineOverride ??
+                            globalPolicy.defaultDailyFine,
+                        )}
+                        /hari
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="label-micro text-slate-500">
+                        Peminjam Aktif Saat Ini
+                      </dt>
+                      <dd className="mt-0.5 font-semibold text-slate-900">
+                        {chatterAsset.currentBorrowerName ??
+                          activeLoanByAssetId.get(chatterAsset.id)
+                            ?.borrowerName ??
+                          "Tidak sedang dipinjam"}
+                      </dd>
+                    </div>
+                  </>
+                )}
                 <div className="sm:col-span-2">
                   <dt className="label-micro text-slate-500">
                     Catatan Kondisi Fisik

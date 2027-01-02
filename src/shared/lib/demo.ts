@@ -35,6 +35,7 @@ import type {
   EmployeeDetailBundle,
   EmployeeFilterInput,
   EmployeeListItem,
+  EmployeeOffboardingClearance,
   EmploymentHistoryRecord,
   OffboardingWorkloadSummary,
 } from "@/features/employees/types";
@@ -679,6 +680,11 @@ const AST_008_ID = "31000000-0000-4000-8000-000000000008";
 const AST_009_ID = "31000000-0000-4000-8000-000000000009";
 const AST_010_ID = "31000000-0000-4000-8000-000000000010";
 const AST_011_ID = "31000000-0000-4000-8000-000000000011";
+const INV_001_ID = "31000000-0000-4000-8000-000000000101";
+const INV_002_ID = "31000000-0000-4000-8000-000000000102";
+const INV_003_ID = "31000000-0000-4000-8000-000000000103";
+const INV_004_ID = "31000000-0000-4000-8000-000000000104";
+const INV_005_ID = "31000000-0000-4000-8000-000000000105";
 
 export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
   {
@@ -687,6 +693,15 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     name: "Proyektor Portabel Ruang Training",
     categoryId: CAT_GA_ID,
     categoryName: "Inventaris Operasional & GA",
+    allocationMode: "peminjaman",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Lemari Pool GA Lt. 1",
+    assignedAt: null,
     status: "tersedia",
     conditionNote: "Termasuk kabel HDMI 5 meter dan remote.",
     currentBorrowerName: null,
@@ -699,6 +714,15 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     name: "Barcode Scanner Zebra DS2278",
     categoryId: CAT_IT_ID,
     categoryName: "Perangkat IT & Scanner",
+    allocationMode: "peminjaman",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Rak Pool IT Lt. 2",
+    assignedAt: null,
     status: "dipinjam",
     conditionNote: "Lengkap dengan cradle USB dan baterai cadangan.",
     currentBorrowerName: "Operator Gudang",
@@ -711,6 +735,15 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     name: "Laptop ThinkPad L14 Lapangan",
     categoryId: CAT_IT_ID,
     categoryName: "Perangkat IT & Scanner",
+    allocationMode: "peminjaman",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Rak Pool IT Lt. 2",
+    assignedAt: null,
     status: "tersedia",
     conditionNote: "Unit prima, charger 65W & tas kerja termasuk.",
     currentBorrowerName: null,
@@ -723,6 +756,15 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     name: 'Tablet Android Stok Opname 10"',
     categoryId: CAT_IT_ID,
     categoryName: "Perangkat IT & Scanner",
+    allocationMode: "peminjaman",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Rak Pool IT Lt. 2",
+    assignedAt: null,
     status: "tersedia",
     conditionNote: "Sudah terpasang pelindung karet dan aplikasi scanner.",
     currentBorrowerName: null,
@@ -735,6 +777,15 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     name: "Hand Pallet Hydraulic 2.5 Ton",
     categoryId: CAT_WH_ID,
     categoryName: "Peralatan Gudang & K3",
+    allocationMode: "peminjaman",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Pool Alat Gudang Utama",
+    assignedAt: null,
     status: "dipinjam",
     conditionNote: "Roda nilon telah diganti November 2026.",
     currentBorrowerName: "Fajar Ramadhan",
@@ -747,6 +798,15 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     name: "Timbangan Digital Lantai 300 kg",
     categoryId: CAT_WH_ID,
     categoryName: "Peralatan Gudang & K3",
+    allocationMode: "peminjaman",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Pool Alat Gudang Utama",
+    assignedAt: null,
     status: "tersedia",
     conditionNote: "Terkalibrasi 01 Des 2026.",
     currentBorrowerName: null,
@@ -759,6 +819,15 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     name: "Set Helm & Rompi Safety Visitor (5 pcs)",
     categoryId: CAT_WH_ID,
     categoryName: "Peralatan Gudang & K3",
+    allocationMode: "peminjaman",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Pos Security & K3 Gudang",
+    assignedAt: null,
     status: "tersedia",
     conditionNote: "Dibersihkan rutin setiap Jumat.",
     currentBorrowerName: null,
@@ -771,6 +840,15 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     name: "Label Printer Thermal Gudang B",
     categoryId: CAT_WH_ID,
     categoryName: "Peralatan Gudang & K3",
+    allocationMode: "peminjaman",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Bengkel Maintenance GA",
+    assignedAt: null,
     status: "rusak",
     conditionNote: "Printhead bergaris putih, menunggu sparepart vendor GA.",
     currentBorrowerName: null,
@@ -783,6 +861,15 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     name: "HT Motorola Lapangan (Set 2 Unit)",
     categoryId: CAT_GA_ID,
     categoryName: "Inventaris Operasional & GA",
+    allocationMode: "peminjaman",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Lemari Pool GA Lt. 1",
+    assignedAt: null,
     status: "dipinjam",
     conditionNote: "Baterai terisi penuh dengan belt-clip & charger dock.",
     currentBorrowerName: "Agus Setiawan",
@@ -795,6 +882,15 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     name: "Tangga Aluminium Teleskopik 3.8m",
     categoryId: CAT_GA_ID,
     categoryName: "Inventaris Operasional & GA",
+    allocationMode: "peminjaman",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Bengkel Maintenance GA",
+    assignedAt: null,
     status: "rusak",
     conditionNote: "Kunci pengait anak tangga ke-4 aus, sedang diganti teknisi GA.",
     currentBorrowerName: null,
@@ -807,11 +903,126 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     name: "Mobile Printer Bluetooth Gudang",
     categoryId: CAT_IT_ID,
     categoryName: "Perangkat IT & Scanner",
+    allocationMode: "peminjaman",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Rak Pool IT Lt. 2",
+    assignedAt: null,
     status: "dipinjam",
     conditionNote: "Termasuk 2 roll kertas label termal 58mm.",
     currentBorrowerName: "Slamet Riyadi",
     createdAt: "2026-04-12T02:00:00.000Z",
     updatedAt: "2026-12-19T03:00:00.000Z",
+  },
+  // --- Inventaris Permanen & Aset Fasilitas (v1.4) ---
+  {
+    id: INV_001_ID,
+    code: "INV-IT-001",
+    name: "Laptop Kerja ThinkPad E14 Gen 5",
+    categoryId: CAT_IT_ID,
+    categoryName: "Perangkat IT & Scanner",
+    allocationMode: "inventaris",
+    assignedEmployeeId: EMP_KRY001_ID,
+    assignedEmployeeName: "Operator Gudang",
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Pos Admin Gudang A — Meja WH-01",
+    assignedAt: "2024-06-05T03:00:00.000Z",
+    status: "tersedia",
+    conditionNote: "Inventaris kerja tetap lengkap dengan charger 65W & mouse wireless.",
+    currentBorrowerName: null,
+    createdAt: "2024-06-01T03:00:00.000Z",
+    updatedAt: "2026-12-10T04:00:00.000Z",
+  },
+  {
+    id: INV_002_ID,
+    code: "INV-GA-001",
+    name: "Set Meja & Kursi Kerja Ergonomis",
+    categoryId: CAT_GA_ID,
+    categoryName: "Inventaris Operasional & GA",
+    allocationMode: "inventaris",
+    assignedEmployeeId: EMP_KRY001_ID,
+    assignedEmployeeName: "Operator Gudang",
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Pos Admin Gudang A — Meja WH-01",
+    assignedAt: "2024-06-05T03:00:00.000Z",
+    status: "tersedia",
+    conditionNote: "Meja kayu lapis 120cm + kursi mesh hitam.",
+    currentBorrowerName: null,
+    createdAt: "2024-06-01T03:00:00.000Z",
+    updatedAt: "2026-11-15T04:00:00.000Z",
+  },
+  {
+    id: INV_003_ID,
+    code: "INV-WH-001",
+    name: "Timbangan Lantai Industrial 1 Ton",
+    categoryId: CAT_WH_ID,
+    categoryName: "Peralatan Gudang & K3",
+    allocationMode: "inventaris",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: DEPT_WH_ID,
+    ownerDepartmentCode: "WH",
+    ownerDepartmentName: "Warehouse & Logistics",
+    departmentLeadName: "Supervisor Gudang",
+    location: "Dermaga Bongkar Muat Gudang Utama",
+    assignedAt: "2025-01-10T03:00:00.000Z",
+    status: "tersedia",
+    conditionNote: "Fasilitas tetap divisi gudang, kalibrasi tahunan aktif.",
+    currentBorrowerName: null,
+    createdAt: "2025-01-10T03:00:00.000Z",
+    updatedAt: "2026-12-01T04:00:00.000Z",
+  },
+  {
+    id: INV_004_ID,
+    code: "INV-GA-002",
+    name: "Dispenser Air Panas/Dingin Pantry",
+    categoryId: CAT_GA_ID,
+    categoryName: "Inventaris Operasional & GA",
+    allocationMode: "inventaris",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: DEPT_HRGA_ID,
+    ownerDepartmentCode: "HRGA",
+    ownerDepartmentName: "Human Resources & General Affairs",
+    departmentLeadName: "Staf HR & GA",
+    location: "Pantry Karyawan Lantai 2",
+    assignedAt: "2025-03-01T03:00:00.000Z",
+    status: "tersedia",
+    conditionNote: "Pembersihan tangki rutin tiap tanggal 1 oleh GA.",
+    currentBorrowerName: null,
+    createdAt: "2025-03-01T03:00:00.000Z",
+    updatedAt: "2026-12-05T04:00:00.000Z",
+  },
+  {
+    id: INV_005_ID,
+    code: "INV-IT-002",
+    name: 'Monitor LED Dell 24" Cadangan',
+    categoryId: CAT_IT_ID,
+    categoryName: "Perangkat IT & Scanner",
+    allocationMode: "inventaris",
+    assignedEmployeeId: null,
+    assignedEmployeeName: null,
+    ownerDepartmentId: null,
+    ownerDepartmentCode: null,
+    ownerDepartmentName: null,
+    departmentLeadName: null,
+    location: "Gudang IT — Rak Cadangan B2",
+    assignedAt: null,
+    status: "tersedia",
+    conditionNote: "Unit baru siap ditugaskan ke karyawan baru.",
+    currentBorrowerName: null,
+    createdAt: "2026-10-12T03:00:00.000Z",
+    updatedAt: "2026-12-18T04:00:00.000Z",
   },
 ];
 
@@ -3681,6 +3892,53 @@ export function getDemoEmployees(
     .map(toEmployeeListItem);
 }
 
+export function getDemoEmployeeOffboardingClearance(
+  employeeId: string,
+): EmployeeOffboardingClearance {
+  const permanentAssets = DEMO_ASSETS.filter(
+    (asset) =>
+      asset.allocationMode === "inventaris" &&
+      asset.assignedEmployeeId === employeeId,
+  )
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map((asset) => ({
+      id: asset.id,
+      code: asset.code,
+      name: asset.name,
+      categoryName: asset.categoryName,
+      location: asset.location,
+      assignedAt: asset.assignedAt,
+      status: asset.status,
+    }));
+
+  const activeLoans = DEMO_ASSET_LOANS.filter(
+    (loan) =>
+      loan.employeeId === employeeId &&
+      (loan.status === "dipinjam" || loan.status === "terlambat"),
+  )
+    .sort((a, b) => a.dateDue.localeCompare(b.dateDue))
+    .map((loan) => ({
+      id: loan.id,
+      loanNo: loan.loanNo,
+      assetId: loan.assetId,
+      assetCode: loan.assetCode,
+      assetName: loan.assetName,
+      dateBorrow: loan.dateBorrow,
+      dateDue: loan.dateDue,
+      status:
+        loan.status === "terlambat"
+          ? ("terlambat" as const)
+          : ("dipinjam" as const),
+    }));
+
+  return {
+    employeeId,
+    permanentAssets,
+    activeLoans,
+    totalClearanceItems: permanentAssets.length + activeLoans.length,
+  };
+}
+
 export function getDemoOffboardingWorkload(
   employeeId: string,
 ): OffboardingWorkloadSummary {
@@ -3688,6 +3946,12 @@ export function getDemoOffboardingWorkload(
     (loan) =>
       loan.employeeId === employeeId &&
       (loan.status === "dipinjam" || loan.status === "terlambat"),
+  ).length;
+
+  const permanentInventoryAssetsCount = DEMO_ASSETS.filter(
+    (asset) =>
+      asset.allocationMode === "inventaris" &&
+      asset.assignedEmployeeId === employeeId,
   ).length;
 
   const pendingOwnRequestsCount = DEMO_HR_REQUESTS.filter(
@@ -3716,6 +3980,7 @@ export function getDemoOffboardingWorkload(
 
   return {
     activeAssetLoansCount,
+    permanentInventoryAssetsCount,
     pendingOwnRequestsCount,
     pendingLeadApprovalsCount,
     directSubordinatesCount,
@@ -3765,6 +4030,7 @@ export function getDemoEmployeeDetail(
     },
     histories,
     workload: getDemoOffboardingWorkload(employeeId),
+    clearance: getDemoEmployeeOffboardingClearance(employeeId),
     trackRecord: {
       totalAssetLoans: empLoans.length,
       lateAssetLoansCount: lateLoans.length,

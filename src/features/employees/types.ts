@@ -52,8 +52,37 @@ export interface EmploymentHistoryRecord {
   rehireEligible: RehireStatus | null;
 }
 
+export interface ClearanceInventoryAssetItem {
+  id: string;
+  code: string;
+  name: string;
+  categoryName: string;
+  location: string | null;
+  assignedAt: string | null;
+  status: "tersedia" | "dipinjam" | "rusak";
+}
+
+export interface ClearanceActiveLoanItem {
+  id: string;
+  loanNo: string;
+  assetId: string;
+  assetCode: string;
+  assetName: string;
+  dateBorrow: string;
+  dateDue: string;
+  status: "dipinjam" | "terlambat";
+}
+
+export interface EmployeeOffboardingClearance {
+  employeeId: string;
+  permanentAssets: ClearanceInventoryAssetItem[];
+  activeLoans: ClearanceActiveLoanItem[];
+  totalClearanceItems: number;
+}
+
 export interface OffboardingWorkloadSummary {
   activeAssetLoansCount: number;
+  permanentInventoryAssetsCount?: number;
   pendingOwnRequestsCount: number;
   pendingLeadApprovalsCount: number;
   directSubordinatesCount: number;
@@ -76,6 +105,7 @@ export interface EmployeeDetailBundle {
   };
   histories: EmploymentHistoryRecord[];
   workload: OffboardingWorkloadSummary;
+  clearance: EmployeeOffboardingClearance;
   trackRecord: EmployeeTrackRecordSummary;
 }
 

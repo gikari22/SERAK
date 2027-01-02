@@ -2,7 +2,9 @@ import { and, asc, count, desc, eq, ilike, inArray, ne, or, sql } from "drizzle-
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import {
+  assetCategories,
   assetLoans,
+  assets,
   departments,
   employees,
   employmentHistories,
@@ -13,6 +15,7 @@ import {
   getDemoActiveApproverCandidates,
   getDemoActiveDepartments,
   getDemoEmployeeDetail,
+  getDemoEmployeeOffboardingClearance,
   getDemoEmployees,
   getDemoOffboardingWorkload,
   isDemoMode,
@@ -23,6 +26,7 @@ import type {
   EmployeeDetailBundle,
   EmployeeFilterInput,
   EmployeeListItem,
+  EmployeeOffboardingClearance,
   OffboardingWorkloadSummary,
 } from "@/features/employees/types";
 
@@ -127,6 +131,85 @@ export async function listEmployees(
   return rows;
 }
 
+export async function getEmployeeOffboardingClearance(
+  employeeId: string,
+): Promise<EmployeeOffboardingClearance> {
+  if (isDemoMode()) {
+    return getDemoEmployeeOffboardingClearance(employeeId);
+  }
+  const db = getDb();
+
+  const [permanentRows, activeLoanRows] = await Promise.all([
+    db
+      .select({
+        id: assets.id,
+        code: assets.code,
+        name: assets.name,
+        categoryName: assetCategories.name,
+        location: assets.location,
+        assignedAt: assets.assignedAt,
+        status: assets.status,
+      })
+      .from(assets)
+      .leftJoin(assetCategories, eq(assets.categoryId, assetCategories.id))
+      .where(
+        and(
+          eq(assets.allocationMode, "inventaris"),
+          eq(assets.assignedEmployeeId, employeeId),
+        ),
+      )
+      .orderBy(asc(assets.code)),
+    db
+      .select({
+        id: assetLoans.id,
+        loanNo: assetLoans.loanNo,
+        assetId: assetLoans.assetId,
+        assetCode: assets.code,
+        assetName: assets.name,
+        dateBorrow: assetLoans.dateBorrow,
+        dateDue: assetLoans.dateDue,
+        status: assetLoans.status,
+      })
+      .from(assetLoans)
+      .innerJoin(assets, eq(assetLoans.assetId, assets.id))
+      .where(
+        and(
+          eq(assetLoans.employeeId, employeeId),
+          inArray(assetLoans.status, ["dipinjam", "terlambat"]),
+        ),
+      )
+      .orderBy(asc(assetLoans.dateDue)),
+  ]);
+
+  const permanentAssets = permanentRows.map((row) => ({
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    categoryName: row.categoryName ?? "Tanpa Kategori",
+    location: row.location ?? null,
+    assignedAt: row.assignedAt ? row.assignedAt.toISOString() : null,
+    status: row.status,
+  }));
+
+  const activeLoans = activeLoanRows.map((row) => ({
+    id: row.id,
+    loanNo: row.loanNo,
+    assetId: row.assetId,
+    assetCode: row.assetCode,
+    assetName: row.assetName,
+    dateBorrow: row.dateBorrow,
+    dateDue: row.dateDue,
+    status: row.status === "terlambat" ? ("terlambat" as const) : ("dipinjam" as const),
+  }));
+
+  return {
+    employeeId,
+    permanentAssets,
+    activeLoans,
+    totalClearanceItems: permanentAssets.length + activeLoans.length,
+  };
+}
+
 export async function getOffboardingWorkloadSummary(
   employeeId: string,
 ): Promise<OffboardingWorkloadSummary> {
@@ -137,6 +220,7 @@ export async function getOffboardingWorkloadSummary(
 
   const [
     [activeLoans],
+    [permanentAssets],
     [pendingOwn],
     [pendingLead],
     [subordinates],
@@ -149,6 +233,15 @@ export async function getOffboardingWorkloadSummary(
         and(
           eq(assetLoans.employeeId, employeeId),
           inArray(assetLoans.status, ["dipinjam", "terlambat"]),
+        ),
+      ),
+    db
+      .select({ total: count() })
+      .from(assets)
+      .where(
+        and(
+          eq(assets.allocationMode, "inventaris"),
+          eq(assets.assignedEmployeeId, employeeId),
         ),
       ),
     db
@@ -191,6 +284,7 @@ export async function getOffboardingWorkloadSummary(
 
   return {
     activeAssetLoansCount: Number(activeLoans?.total ?? 0),
+    permanentInventoryAssetsCount: Number(permanentAssets?.total ?? 0),
     pendingOwnRequestsCount: Number(pendingOwn?.total ?? 0),
     pendingLeadApprovalsCount: Number(pendingLead?.total ?? 0),
     directSubordinatesCount: Number(subordinates?.total ?? 0),
@@ -240,7 +334,7 @@ export async function getEmployeeDetailWithHistory(
     return null;
   }
 
-  const [histories, workload, [loanStats], [reqStats], [ticketStats]] =
+  const [histories, workload, clearance, [loanStats], [reqStats], [ticketStats]] =
     await Promise.all([
       db
         .select({
@@ -263,6 +357,7 @@ export async function getEmployeeDetailWithHistory(
         .where(eq(employmentHistories.employeeId, employeeId))
         .orderBy(desc(employmentHistories.periodNo)),
       getOffboardingWorkloadSummary(employeeId),
+      getEmployeeOffboardingClearance(employeeId),
       db
         .select({
           totalLoans: count(),
@@ -285,6 +380,7 @@ export async function getEmployeeDetailWithHistory(
     employee: row,
     histories,
     workload,
+    clearance,
     trackRecord: {
       totalAssetLoans: Number(loanStats?.totalLoans ?? 0),
       lateAssetLoansCount: Number(loanStats?.lateLoans ?? 0),

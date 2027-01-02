@@ -4,6 +4,12 @@
  */
 export type AssetStatus = "tersedia" | "dipinjam" | "rusak";
 
+export type AssetAllocationMode = "peminjaman" | "inventaris";
+
+export type InventoryPicType = "employee" | "department" | "unassigned";
+
+export type InventoryPicFilter = "all" | InventoryPicType;
+
 export type LoanStatus =
   | "draft"
   | "dipinjam"
@@ -40,6 +46,15 @@ export interface AssetCatalogItem {
   name: string;
   categoryId: string;
   categoryName: string;
+  allocationMode: AssetAllocationMode;
+  assignedEmployeeId: string | null;
+  assignedEmployeeName: string | null;
+  ownerDepartmentId: string | null;
+  ownerDepartmentCode?: string | null;
+  ownerDepartmentName: string | null;
+  departmentLeadName: string | null;
+  location: string | null;
+  assignedAt: string | null;
   status: AssetStatus;
   conditionNote: string | null;
   currentBorrowerName?: string | null;

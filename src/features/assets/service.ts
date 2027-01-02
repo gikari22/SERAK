@@ -1,17 +1,20 @@
 import { and, eq, ne, sql } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/db";
 import { assetCategories, assetLoans, assets } from "@/db/schema/assets";
+import { departments, employees } from "@/db/schema/organization";
 import { getGlobalAssetLoanPolicy } from "@/features/settings/queries";
 import { resolveEffectiveAssetLoanPolicy } from "@/features/settings/service";
 import type { EffectiveAssetLoanPolicy } from "@/features/settings/types";
 import {
   approveLoanSchema,
+  assignInventoryAssetSchema,
   borrowAssetSchema,
   cancelOrRejectLoanSchema,
   createAssetSchema,
   returnAssetSchema,
   updateAssetSchema,
 } from "@/features/assets/schemas";
+import type { AssetAllocationMode, AssetStatus } from "@/features/assets/types";
 import { logAudit } from "@/shared/lib/audit";
 import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
 import type { ActiveEmployeeSession } from "@/shared/lib/rbac";
@@ -22,6 +25,24 @@ function assertAssetManager(actor: ActiveEmployeeSession): void {
     throw new ForbiddenError(
       "FORBIDDEN",
       "Hanya Admin IT atau HR/GA yang dapat mengelola master aset",
+    );
+  }
+}
+
+export function assertAssetBorrowable(asset: {
+  allocationMode: AssetAllocationMode;
+  status: AssetStatus;
+}): void {
+  if (asset.allocationMode === "inventaris") {
+    throw new ValidationError(
+      "Aset inventaris permanen tidak dapat diajukan pinjam melalui peminjaman pool",
+    );
+  }
+  if (asset.status !== "tersedia") {
+    throw new ValidationError(
+      asset.status === "dipinjam"
+        ? "Aset sedang dipinjam karyawan lain"
+        : "Aset sedang dalam status rusak dan tidak dapat dipinjam",
     );
   }
 }
@@ -125,12 +146,28 @@ export async function createAsset(
       throw new ValidationError(`Kode aset ${data.code} sudah terdaftar`);
     }
 
+    const isInventory = data.allocationMode === "inventaris";
+    const assignedEmployeeId = isInventory
+      ? (data.assignedEmployeeId ?? null)
+      : null;
+    const ownerDepartmentId =
+      isInventory && !assignedEmployeeId
+        ? (data.ownerDepartmentId ?? null)
+        : null;
+    const assignedAt =
+      assignedEmployeeId || ownerDepartmentId ? new Date() : null;
+
     const [created] = await tx
       .insert(assets)
       .values({
         code: data.code,
         name: data.name,
         categoryId: data.categoryId ?? null,
+        allocationMode: data.allocationMode,
+        assignedEmployeeId,
+        ownerDepartmentId,
+        location: data.location ?? null,
+        assignedAt,
         conditionNote: data.conditionNote ?? null,
         status: "tersedia",
       })
@@ -147,6 +184,10 @@ export async function createAsset(
           code: created.code,
           name: created.name,
           categoryId: created.categoryId,
+          allocationMode: created.allocationMode,
+          assignedEmployeeId: created.assignedEmployeeId,
+          ownerDepartmentId: created.ownerDepartmentId,
+          location: created.location,
           status: created.status,
         },
       },
@@ -190,12 +231,45 @@ export async function updateAsset(
       );
     }
 
+    if (
+      existing.status === "dipinjam" &&
+      data.allocationMode === "inventaris"
+    ) {
+      throw new ValidationError(
+        "Aset yang sedang dipinjam tidak dapat diubah ke mode inventaris permanen sebelum dikembalikan",
+      );
+    }
+
+    const isInventory = data.allocationMode === "inventaris";
+    const nextAssignedEmployeeId = isInventory
+      ? (data.assignedEmployeeId ?? null)
+      : null;
+    const nextOwnerDepartmentId =
+      isInventory && !nextAssignedEmployeeId
+        ? (data.ownerDepartmentId ?? null)
+        : null;
+    const picChanged =
+      nextAssignedEmployeeId !== existing.assignedEmployeeId ||
+      nextOwnerDepartmentId !== existing.ownerDepartmentId;
+    const nextAssignedAt = !isInventory
+      ? null
+      : !nextAssignedEmployeeId && !nextOwnerDepartmentId
+        ? null
+        : picChanged
+          ? new Date()
+          : (existing.assignedAt ?? new Date());
+
     const [updated] = await tx
       .update(assets)
       .set({
         code: data.code,
         name: data.name,
         categoryId: data.categoryId ?? null,
+        allocationMode: data.allocationMode,
+        assignedEmployeeId: nextAssignedEmployeeId,
+        ownerDepartmentId: nextOwnerDepartmentId,
+        location: data.location ?? null,
+        assignedAt: nextAssignedAt,
         conditionNote: data.conditionNote ?? null,
         status:
           existing.status === "dipinjam"
@@ -216,12 +290,20 @@ export async function updateAsset(
         beforeData: {
           code: existing.code,
           name: existing.name,
+          allocationMode: existing.allocationMode,
+          assignedEmployeeId: existing.assignedEmployeeId,
+          ownerDepartmentId: existing.ownerDepartmentId,
+          location: existing.location,
           status: existing.status,
           conditionNote: existing.conditionNote,
         },
         afterData: {
           code: updated.code,
           name: updated.name,
+          allocationMode: updated.allocationMode,
+          assignedEmployeeId: updated.assignedEmployeeId,
+          ownerDepartmentId: updated.ownerDepartmentId,
+          location: updated.location,
           status: updated.status,
           conditionNote: updated.conditionNote,
         },
@@ -229,13 +311,120 @@ export async function updateAsset(
       tx,
     );
 
-    if (updated.status === "rusak") {
+    if (updated.status === "rusak" || updated.allocationMode === "inventaris") {
       await autoCancelPendingDrafts(tx, {
         assetId: updated.id,
-        reason: "Dibatalkan otomatis: aset ditandai rusak oleh admin/HR",
+        reason:
+          updated.status === "rusak"
+            ? "Dibatalkan otomatis: aset ditandai rusak oleh admin/HR"
+            : "Dibatalkan otomatis: aset dialihkan ke inventaris permanen",
         actor,
       });
     }
+
+    return updated;
+  });
+}
+
+export async function assignInventoryAsset(
+  actor: ActiveEmployeeSession,
+  rawInput: unknown,
+) {
+  assertAssetManager(actor);
+  const parsed = assignInventoryAssetSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    throw new ValidationError(
+      parsed.error.issues[0]?.message ?? "Data serah terima inventaris tidak valid",
+    );
+  }
+
+  const db = getDb();
+  const data = parsed.data;
+
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(assets)
+      .where(eq(assets.id, data.assetId))
+      .for("update")
+      .limit(1);
+
+    if (!existing) {
+      throw new ValidationError("Aset tidak ditemukan");
+    }
+
+    if (existing.allocationMode !== "inventaris") {
+      throw new ValidationError(
+        "Serah terima PIC hanya berlaku untuk aset bermode Inventaris Permanen",
+      );
+    }
+
+    let nextAssignedEmployeeId: string | null = null;
+    let nextOwnerDepartmentId: string | null = null;
+
+    if (data.picType === "employee" && data.assignedEmployeeId) {
+      const [emp] = await tx
+        .select({ id: employees.id, status: employees.status })
+        .from(employees)
+        .where(eq(employees.id, data.assignedEmployeeId))
+        .limit(1);
+      if (!emp || emp.status !== "active") {
+        throw new ValidationError("Karyawan PIC harus berstatus aktif");
+      }
+      nextAssignedEmployeeId = emp.id;
+    } else if (data.picType === "department" && data.ownerDepartmentId) {
+      const [dept] = await tx
+        .select({ id: departments.id, isActive: departments.isActive })
+        .from(departments)
+        .where(eq(departments.id, data.ownerDepartmentId))
+        .limit(1);
+      if (!dept || !dept.isActive) {
+        throw new ValidationError("Divisi PIC tidak ditemukan atau nonaktif");
+      }
+      nextOwnerDepartmentId = dept.id;
+    }
+
+    const now = new Date();
+    const nextAssignedAt =
+      nextAssignedEmployeeId || nextOwnerDepartmentId ? now : null;
+
+    const [updated] = await tx
+      .update(assets)
+      .set({
+        assignedEmployeeId: nextAssignedEmployeeId,
+        ownerDepartmentId: nextOwnerDepartmentId,
+        location: data.location ?? null,
+        assignedAt: nextAssignedAt,
+        updatedAt: now,
+      })
+      .where(eq(assets.id, existing.id))
+      .returning();
+
+    await logAudit(
+      {
+        actorEmployeeId: actor.id,
+        actorRole: actor.role,
+        action:
+          data.picType === "unassigned"
+            ? "ASSET_INVENTORY_PULL_TO_WAREHOUSE"
+            : "ASSET_INVENTORY_ASSIGN",
+        entityType: "assets",
+        entityId: updated.id,
+        beforeData: {
+          assignedEmployeeId: existing.assignedEmployeeId,
+          ownerDepartmentId: existing.ownerDepartmentId,
+          location: existing.location,
+        },
+        afterData: {
+          picType: data.picType,
+          assignedEmployeeId: updated.assignedEmployeeId,
+          ownerDepartmentId: updated.ownerDepartmentId,
+          location: updated.location,
+          note: data.note ?? null,
+        },
+      },
+      tx,
+    );
 
     return updated;
   });
@@ -267,13 +456,7 @@ export async function borrowAsset(
       throw new ValidationError("Aset tidak ditemukan");
     }
 
-    if (asset.status !== "tersedia") {
-      throw new ValidationError(
-        asset.status === "dipinjam"
-          ? "Aset sedang dipinjam karyawan lain"
-          : "Aset sedang dalam status rusak dan tidak dapat dipinjam",
-      );
-    }
+    assertAssetBorrowable(asset);
 
     const category = asset.categoryId
       ? ((
@@ -384,11 +567,10 @@ export async function approveAssetLoan(
       .for("update")
       .limit(1);
 
-    if (!asset || asset.status !== "tersedia") {
-      throw new ValidationError(
-        "Aset sudah tidak tersedia (sedang dipinjam atau rusak)",
-      );
+    if (!asset) {
+      throw new ValidationError("Aset tidak ditemukan");
     }
+    assertAssetBorrowable(asset);
 
     const now = new Date();
     const [updatedLoan] = await tx
