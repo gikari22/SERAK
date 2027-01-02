@@ -951,7 +951,7 @@ export function AssetsWorkspace({
 
       {/* Filter Bar (tersembunyi pada tab SaaS karena tab SaaS punya filter sendiri) */}
       {tab !== "saas" ? (
-      <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 border-b border-slate-200/80 pb-4 sm:grid-cols-3">
         <div className="relative">
           <label htmlFor="assets-search" className="sr-only">
             Cari kode aset, nama aset, lokasi, PIC, atau nomor pinjaman
@@ -1263,7 +1263,7 @@ export function AssetsWorkspace({
 
             return (
               <div
-                className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${ASSET_CARD_ACCENT[displayStatus] ?? "border-l-slate-400"}`}
+                className={`border-l-[3px] border-slate-200 bg-white px-4 py-3.5 ${ASSET_CARD_ACCENT[displayStatus] ?? "border-l-slate-400"}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-mono text-xs font-semibold tabular-nums text-slate-600">
@@ -1524,7 +1524,7 @@ export function AssetsWorkspace({
 
             return (
               <div
-                className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${accentClass}`}
+                className={`border-l-[3px] border-slate-200 bg-white px-4 py-3.5 ${accentClass}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-mono text-xs font-semibold tabular-nums text-slate-600">
@@ -1810,7 +1810,7 @@ export function AssetsWorkspace({
 
             return (
               <div
-                className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${LOAN_CARD_ACCENT[displayStatus] ?? "border-l-slate-400"}`}
+                className={`border-l-[3px] border-slate-200 bg-white px-4 py-3.5 ${LOAN_CARD_ACCENT[displayStatus] ?? "border-l-slate-400"}`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="font-mono text-xs font-semibold tabular-nums text-teal-700">
@@ -1990,7 +1990,7 @@ export function AssetsWorkspace({
       >
         {chatterAsset ? (
           <div className="space-y-5">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+            <div className="rounded-lg bg-slate-50/70 p-4 text-sm">
               <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <dt className="label-micro text-slate-500">Kode Aset ERP</dt>
@@ -2121,7 +2121,7 @@ export function AssetsWorkspace({
       >
         {chatterLoan ? (
           <div className="space-y-5">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+            <div className="rounded-lg bg-slate-50/70 p-4 text-sm">
               <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <dt className="label-micro text-slate-500">

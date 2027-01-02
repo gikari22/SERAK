@@ -400,7 +400,7 @@ export function SaasTabPanel({
             {initialBundle.mySeats.map((seat) => (
               <div
                 key={seat.seatId}
-                className="rounded-lg border border-l-[3px] border-slate-200 border-l-teal-700 bg-white p-4"
+                className="border-l-[3px] border-slate-200 border-l-teal-700 bg-white px-4 py-3.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -759,7 +759,7 @@ export function SaasTabPanel({
                 : "border-l-slate-400";
           return (
             <div
-              className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${accent}`}
+              className={`border-l-[3px] border-slate-200 bg-white px-4 py-3.5 ${accent}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -873,7 +873,7 @@ export function SaasTabPanel({
                 {initialBundle.departmentTeamSeats.map((seat) => (
                   <div
                     key={seat.seatId}
-                    className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs"
+                    className="rounded-lg bg-slate-50/70 p-3 text-xs"
                   >
                     <p className="font-semibold text-slate-900">
                       {seat.employeeName}{" "}

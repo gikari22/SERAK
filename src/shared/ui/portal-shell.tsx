@@ -317,7 +317,7 @@ export function PortalShell({
             </div>
           </header>
 
-          <main className="mx-auto w-full max-w-7xl px-4 py-4 pb-24 sm:px-6 sm:py-6 md:pb-8 lg:px-8">
+          <main className="mx-auto w-full max-w-7xl px-4 py-4 pb-20 sm:px-6 sm:py-6 md:pb-8 lg:px-8">
             <PageTransition routeKey={pathname}>{children}</PageTransition>
             <div
               aria-hidden="true"
@@ -353,7 +353,7 @@ export function PortalShell({
                     href={item.href}
                     aria-current={active ? "page" : undefined}
                     className={[
-                      "relative flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition-colors",
+                      "relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition-colors",
                       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700",
                       active
                         ? "text-teal-700"
@@ -395,7 +395,7 @@ export function PortalShell({
                 aria-haspopup="dialog"
                 onClick={() => setIsMoreOpen((prev) => !prev)}
                 className={[
-                  "relative flex min-h-16 w-full cursor-pointer flex-col items-center justify-center gap-1 px-1 text-[11px] font-semibold transition-colors",
+                  "relative flex min-h-14 w-full cursor-pointer flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-semibold transition-colors",
                   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-700",
                   isMoreOpen || isOverflowRouteActive
                     ? "text-teal-700"
@@ -466,7 +466,7 @@ export function PortalShell({
             {groups.map((group) => (
               <div key={group.label} className="space-y-1.5">
                 <p className="label-micro px-1 text-slate-600">{group.label}</p>
-                <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                <ul className="divide-y divide-slate-200/80 overflow-hidden rounded-lg border border-slate-200/80 bg-white">
                   {group.items.map((item) => {
                     const active = isActive(item.href);
                     const badgeCount = getItemBadgeCount(item.href);
@@ -483,14 +483,7 @@ export function PortalShell({
                               : "font-medium text-slate-800 hover:bg-slate-50",
                           ].join(" ")}
                         >
-                          <span
-                            className={[
-                              "flex h-9 w-9 shrink-0 items-center justify-center rounded-md border",
-                              active
-                                ? "border-teal-700 bg-teal-700 text-white"
-                                : "border-slate-200 bg-slate-50 text-teal-700",
-                            ].join(" ")}
-                          >
+                          <span className={["flex h-6 w-6 shrink-0 items-center justify-center", active ? "text-teal-700" : "text-slate-500"].join(" ")}>
                             <NavIcon
                               icon={item.icon}
                               active={active}
@@ -525,9 +518,9 @@ export function PortalShell({
                 <Link
                   href="/change-password"
                   onClick={() => setIsMoreOpen(false)}
-                  className="flex min-h-12 items-center gap-3 rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50"
+                  className="flex min-h-12 items-center gap-3 rounded-lg border border-slate-200/80 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50"
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-teal-700">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center text-slate-500">
                     <Key size={18} weight="regular" aria-hidden="true" />
                   </span>
                   <span>Ganti Password</span>

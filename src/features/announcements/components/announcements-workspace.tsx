@@ -416,10 +416,6 @@ export function AnnouncementsWorkspace({
           <h1 className="mt-1 font-heading text-2xl font-bold tracking-tight text-slate-900">
             Pengumuman, Memo & Pusat SOP
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Informasi resmi perusahaan, memo kebijakan, dan dokumen SOP terbaru
-            beserta konfirmasi baca karyawan.
-          </p>
         </div>
 
         {canManage ? (

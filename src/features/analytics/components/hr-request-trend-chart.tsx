@@ -171,7 +171,7 @@ export function HrRequestTrendChart({
           />
         ) : (
           <>
-            <div className="w-full overflow-hidden rounded-md border border-slate-200 bg-slate-50/70 p-2 sm:p-3">
+            <div className="w-full overflow-hidden">
               <svg
                 viewBox={`0 0 ${svgWidth} ${svgHeight}`}
                 role="img"
@@ -332,7 +332,7 @@ export function HrRequestTrendChart({
             {activePoint ? (
               <div
                 aria-live="polite"
-                className="rounded-md border border-l-[3px] border-slate-200 border-l-teal-700 bg-slate-50 px-3.5 py-2.5"
+                className="border-l-2 border-l-teal-700 pl-3"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -352,7 +352,7 @@ export function HrRequestTrendChart({
                   {SERIES_META.map((series) => (
                     <div
                       key={series.key}
-                      className="flex items-center justify-between rounded border border-slate-200 bg-white px-2.5 py-1.5"
+                      className="flex items-center justify-between py-1"
                     >
                       <dt className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
                         <span

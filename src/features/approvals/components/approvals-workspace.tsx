@@ -615,7 +615,7 @@ export function ApprovalsWorkspace({
       ) : (
         <>
       {/* Filter Bar */}
-      <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 border-b border-slate-200/80 pb-4 sm:grid-cols-3">
         <div className="relative">
           <label htmlFor="approvals-search" className="sr-only">
             Cari pengajuan di antrean approval
@@ -825,7 +825,7 @@ export function ApprovalsWorkspace({
           const actionable = canActorDecide(item);
           return (
             <div
-              className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${getApprovalCardAccent(item)}`}
+              className={`border-l-[3px] border-slate-200 bg-white px-4 py-3.5 ${getApprovalCardAccent(item)}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <span className="font-mono text-xs font-semibold tabular-nums text-teal-700">
@@ -1040,7 +1040,7 @@ export function ApprovalsWorkspace({
       >
         {detailTarget ? (
           <div className="space-y-5">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+            <div className="rounded-lg bg-slate-50/70 p-4 text-sm">
               <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <dt className="label-micro text-slate-500">Pemohon</dt>

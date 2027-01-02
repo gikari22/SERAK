@@ -195,7 +195,7 @@ export function MasterCsvPanel() {
         </div>
 
         {preview ? (
-          <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <div className="space-y-3 rounded-lg bg-slate-50/70 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-slate-900">
                 Hasil Validasi Preview: {preview.validCount} valid dari{" "}

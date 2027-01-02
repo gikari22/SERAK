@@ -294,7 +294,7 @@ export function AssetStatusChart({
                 </p>
               </div>
 
-              <div className="rounded-md border border-l-[3px] border-slate-200 border-l-slate-600 bg-slate-50 px-3.5 py-2.5">
+              <div className="border-l-2 border-l-slate-600 pl-3">
                 <p className="label-micro text-slate-700">
                   Denda Final ({periodLabel})
                 </p>

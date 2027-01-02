@@ -1,7 +1,7 @@
 "use client";
 
 import { useFormStatus } from "react-dom";
-import { ArrowRight, Flask } from "@phosphor-icons/react/ssr";
+import { ArrowRight } from "@phosphor-icons/react/ssr";
 import { DEMO_ROLE_CARDS, type DemoRoleCardItem } from "@/shared/lib/demo";
 import { demoLoginAction } from "@/features/auth/actions";
 
@@ -12,14 +12,14 @@ function DemoRoleButton({ item }: { item: DemoRoleCardItem }) {
     <button
       type="submit"
       disabled={pending}
-      className="group flex min-h-14 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-teal-200 bg-white px-3.5 py-2.5 text-left transition-colors hover:border-teal-700 hover:bg-teal-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:cursor-wait disabled:opacity-65"
+      className="group flex min-h-14 w-full cursor-pointer items-center justify-between gap-2 bg-white px-3.5 py-2.5 text-left transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700 disabled:cursor-wait disabled:opacity-65"
     >
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="font-heading text-sm font-bold text-slate-900">
             {item.buttonLabel}
           </span>
-          <span className="rounded-xs border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-slate-700">
+          <span className="font-mono text-[11px] font-medium tabular-nums text-slate-500">
             {item.nik} · {item.departmentCode}
           </span>
         </div>
@@ -39,29 +39,14 @@ function DemoRoleButton({ item }: { item: DemoRoleCardItem }) {
 
 export function DemoLoginPanel() {
   return (
-    <section
-      aria-labelledby="demo-login-heading"
-      className="rounded-xl border border-l-[3px] border-teal-300 border-l-teal-700 bg-teal-50/50 p-4"
-    >
-      <div className="flex items-start gap-2.5">
-        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-teal-700 text-white">
-          <Flask size={16} weight="fill" aria-hidden="true" />
-        </span>
-        <div>
-          <h2
-            id="demo-login-heading"
-            className="font-heading text-sm font-bold text-slate-900"
-          >
-            Mode Demo — Masuk 1-Klik
-          </h2>
-          <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-            Pilih peran untuk mencoba alur SERAK secara instan tanpa password
-            dan tanpa koneksi database.
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-3 grid grid-cols-1 gap-2">
+    <section aria-labelledby="demo-login-heading">
+      <h2
+        id="demo-login-heading"
+        className="label-micro border-b border-slate-200/80 pb-2 text-slate-600"
+      >
+        Mode Demo · Masuk 1-Klik
+      </h2>
+      <div className="divide-y divide-slate-200/80 overflow-hidden rounded-lg border border-slate-200/80">
         {DEMO_ROLE_CARDS.map((card) => (
           <form key={card.role} action={demoLoginAction}>
             <input type="hidden" name="role" value={card.role} />

@@ -512,7 +512,7 @@ export function RequestsWorkspace({
       {tab === "mine" ? (
         <>
           {/* Filter Bar */}
-          <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 border-b border-slate-200/80 pb-4 sm:grid-cols-3">
             <div className="relative">
               <label htmlFor="requests-search" className="sr-only">
                 Cari nomor pengajuan
@@ -659,7 +659,7 @@ export function RequestsWorkspace({
               const summary = summarizePayload(item.payload);
               return (
                 <div
-                  className={`rounded-lg border border-l-[3px] border-slate-200 bg-white p-4 ${STATUS_CARD_ACCENT[item.status] ?? "border-l-slate-400"}`}
+                  className={`border-l-[3px] border-slate-200 bg-white px-4 py-3.5 ${STATUS_CARD_ACCENT[item.status] ?? "border-l-slate-400"}`}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <span className="font-mono text-xs font-semibold tabular-nums text-teal-700">

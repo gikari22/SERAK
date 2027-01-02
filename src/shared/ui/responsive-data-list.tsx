@@ -36,16 +36,16 @@ export function ResponsiveDataList<T>({
   return (
     <>
       {/* Mobile stacked cards (< md) */}
-      <div className="space-y-3 md:hidden">
+      <div className="divide-y divide-slate-200/80 overflow-hidden rounded-lg border border-slate-200/80 bg-white md:hidden">
         {items.map((item) => (
           <div key={keyExtractor(item)}>{renderMobileCard(item)}</div>
         ))}
       </div>
 
       {/* Desktop responsive table (>= md) */}
-      <div className="hidden overflow-x-auto rounded-lg border border-slate-200 bg-white md:block">
+      <div className="hidden overflow-x-auto rounded-lg border border-slate-200/80 bg-white md:block">
         <table className="w-full border-collapse text-sm">
-          <thead className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-700">
+          <thead className="border-b border-slate-200/80 bg-slate-50/60 text-[11px] font-semibold uppercase tracking-wider text-slate-600">
             <tr>
               {columns.map((column) => (
                 <th
@@ -64,17 +64,17 @@ export function ResponsiveDataList<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200">
+          <tbody className="divide-y divide-slate-200/70">
             {items.map((item) => (
               <tr
                 key={keyExtractor(item)}
-                className="transition-colors hover:bg-teal-50/60"
+                className="transition-colors hover:bg-slate-50/70"
               >
                 {columns.map((column) => (
                   <td
                     key={column.key}
                     className={[
-                      "px-4 py-2.5 align-middle text-slate-900",
+                      "px-4 py-2.5 align-middle tabular-nums text-slate-900",
                       ALIGN_CLASS[column.align ?? "left"],
                       column.className ?? "",
                     ]

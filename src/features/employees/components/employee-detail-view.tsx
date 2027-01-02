@@ -367,7 +367,7 @@ export function EmployeeDetailView({
             {employee.exitReason ? (
               <div className="sm:col-span-2 lg:col-span-3">
                 <dt className="text-slate-500">Alasan Keluar / Freeze</dt>
-                <dd className="mt-0.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-800">
+                <dd className="mt-0.5 rounded-lg bg-slate-50/70 p-3 text-slate-800">
                   {employee.exitReason}
                 </dd>
               </div>
@@ -375,7 +375,7 @@ export function EmployeeDetailView({
             {employee.hrNotes ? (
               <div className="sm:col-span-2 lg:col-span-3">
                 <dt className="text-slate-500">Catatan Internal HR</dt>
-                <dd className="mt-0.5 rounded-lg border border-slate-200 bg-slate-50 p-3 text-slate-800">
+                <dd className="mt-0.5 rounded-lg bg-slate-50/70 p-3 text-slate-800">
                   {employee.hrNotes}
                 </dd>
               </div>
@@ -614,7 +614,7 @@ export function EmployeeDetailView({
               },
             ]}
             renderMobileCard={(h) => (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm">
+              <div className="border-b border-slate-200/80 py-3 text-sm">
                 <div className="flex items-center justify-between">
                   <span className="font-mono font-semibold">
                     Periode #{h.periodNo}

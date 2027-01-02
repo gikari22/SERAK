@@ -2,15 +2,11 @@ import Link from "next/link";
 import { and, eq } from "drizzle-orm";
 import {
   ArrowRight,
-  CheckCircle,
   CheckSquareOffset,
   FileCsv,
   House,
   Info,
-  Megaphone,
-  PushPin,
   ShieldCheck,
-  WarningCircle,
   X,
 } from "@phosphor-icons/react/ssr";
 import { getDb } from "@/db";
@@ -19,17 +15,11 @@ import { getDemoDashboardData, isDemoMode } from "@/shared/lib/demo";
 import { formatDateWib, ROLE_LABELS } from "@/shared/lib/format";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
 import {
-  Card,
-  CardBody,
-  CardHeader,
-  EmptyState,
+  MetricStrip,
   QuickActionGrid,
   StatusBadge,
 } from "@/shared/ui";
-import {
-  ANNOUNCEMENT_CATEGORY_BADGE_CLASSES,
-  ANNOUNCEMENT_CATEGORY_LABELS,
-} from "@/features/announcements/helpers";
+import { ANNOUNCEMENT_CATEGORY_LABELS } from "@/features/announcements/helpers";
 import { getDashboardAnnouncementHighlights } from "@/features/announcements/queries";
 import type { AnnouncementItem } from "@/features/announcements/types";
 import { DashboardAnalyticsSection } from "@/features/analytics/components/dashboard-analytics-section";
@@ -340,187 +330,154 @@ export default async function DashboardPage({
         <DashboardAnalyticsSection analytics={analyticsBundle} />
       ) : null}
 
-      {/* Grid asimetris: ringkasan pribadi + pengumuman (bila modul announcements aktif) */}
+      {/* Ringkasan pribadi: metric strip + profil + pengumuman (tanpa nested card) */}
       {showPersonalSection ? (
-        <div
-          className={
-            showAnnouncementsPanel
-              ? "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
-              : "grid grid-cols-1 gap-5"
-          }
-        >
-          <div className="space-y-5">
-            <Card className="border-l-[3px] border-l-teal-700">
-              <CardBody>
-                <p className="label-micro text-slate-600">
-                  Sisa Cuti Tahunan ({currentYear})
-                </p>
-                <p className="mt-2 font-mono text-4xl font-bold tabular-nums text-teal-700">
-                  {remainingLeave}
-                  <span className="ml-2 text-base font-semibold text-slate-600">
-                    hari
-                  </span>
-                </p>
-                <p className="mt-1 text-sm text-slate-600">
-                  {leaveBalanceRow
-                    ? `Terpakai ${Number(leaveBalanceRow.usedDays)} dari ${Number(leaveBalanceRow.quotaDays)} hari`
-                    : "Saldo cuti belum dikonfigurasi HR"}
-                </p>
-              </CardBody>
-            </Card>
+        <div className="space-y-6">
+          <MetricStrip
+            items={[
+              {
+                label: `Sisa Cuti ${currentYear}`,
+                value: leaveBalanceRow ? remainingLeave : "-",
+                unit: leaveBalanceRow ? "hari" : undefined,
+                tone: "primary",
+              },
+              {
+                label: "Cuti Terpakai",
+                value: leaveBalanceRow ? Number(leaveBalanceRow.usedDays) : "-",
+                unit: leaveBalanceRow ? "hari" : undefined,
+              },
+              {
+                label: "Kuota Tahunan",
+                value: leaveBalanceRow ? Number(leaveBalanceRow.quotaDays) : "-",
+                unit: leaveBalanceRow ? "hari" : undefined,
+              },
+              {
+                label: "Menunggu Persetujuan",
+                value: pendingApprovalCount,
+                tone: pendingApprovalCount > 0 ? "warning" : "default",
+              },
+            ]}
+          />
 
-            <Card>
-              <CardHeader>
-                <h2 className="label-micro text-slate-700">Profil Kerja</h2>
-              </CardHeader>
-              <CardBody>
-                <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-                  <div>
-                    <dt className="label-micro text-slate-600">NIK</dt>
-                    <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-slate-900">
-                      {actor.nik}
+          <div
+            className={
+              showAnnouncementsPanel
+                ? "grid grid-cols-1 gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]"
+                : "grid grid-cols-1 gap-6"
+            }
+          >
+            <section aria-labelledby="dash-profile-heading">
+              <h2
+                id="dash-profile-heading"
+                className="label-micro border-b border-slate-200/80 pb-2 text-slate-600"
+              >
+                Profil Kerja
+              </h2>
+              <dl className="divide-y divide-slate-200/80">
+                {[
+                  { label: "NIK", value: actor.nik, mono: true },
+                  {
+                    label: "Departemen",
+                    value: departmentRow
+                      ? `${departmentRow.name} (${departmentRow.code})`
+                      : "-",
+                  },
+                  { label: "Role", value: ROLE_LABELS[actor.role] },
+                  {
+                    label: "Atasan Langsung",
+                    value: managerRow
+                      ? `${managerRow.fullName} · ${managerRow.nik}`
+                      : "Belum ditetapkan",
+                  },
+                ].map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-baseline justify-between gap-4 py-2.5 text-sm"
+                  >
+                    <dt className="shrink-0 text-slate-600">{row.label}</dt>
+                    <dd
+                      className={[
+                        "min-w-0 truncate text-right font-medium text-slate-900",
+                        row.mono ? "font-mono tabular-nums" : "",
+                      ].join(" ")}
+                    >
+                      {row.value}
                     </dd>
                   </div>
-                  <div>
-                    <dt className="label-micro text-slate-600">
-                      Departemen / Role
-                    </dt>
-                    <dd className="mt-1 text-base font-semibold text-slate-900">
-                      {departmentRow
-                        ? `${departmentRow.name} (${departmentRow.code})`
-                        : "-"}{" "}
-                      · {ROLE_LABELS[actor.role]}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="label-micro text-slate-600">
-                      Atasan Langsung
-                    </dt>
-                    <dd className="mt-1 text-base font-semibold text-slate-900">
-                      {managerRow ? managerRow.fullName : "Belum ditetapkan"}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="label-micro text-slate-600">NIK Atasan</dt>
-                    <dd className="mt-1 font-mono text-base tabular-nums text-slate-900">
-                      {managerRow ? managerRow.nik : "-"}
-                    </dd>
-                  </div>
-                </dl>
-              </CardBody>
-            </Card>
-          </div>
+                ))}
+              </dl>
+            </section>
 
-          {showAnnouncementsPanel ? (
-            /* Pengumuman Penting / Belum Dibaca (maks 2 item teratas) */
-            <Card className="self-start">
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Megaphone
-                      size={18}
-                      weight="regular"
-                      className="text-teal-700"
-                      aria-hidden="true"
-                    />
-                    <h2 className="label-micro text-slate-700">
-                      Pengumuman Penting & SOP
-                    </h2>
-                  </div>
-                  {unreadRequiredAnnouncementsCount > 0 ? (
-                    <span className="inline-flex items-center gap-1 rounded-sm border border-amber-500 bg-amber-100 px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums text-amber-950">
-                      <WarningCircle
-                        size={12}
-                        weight="fill"
-                        aria-hidden="true"
-                      />
-                      <span>
+            {showAnnouncementsPanel ? (
+              <section aria-labelledby="dash-announcements-heading">
+                <div className="flex items-center justify-between gap-2 border-b border-slate-200/80 pb-2">
+                  <h2
+                    id="dash-announcements-heading"
+                    className="label-micro text-slate-600"
+                  >
+                    Pengumuman
+                  </h2>
+                  <div className="flex items-center gap-3">
+                    {unreadRequiredAnnouncementsCount > 0 ? (
+                      <span className="font-mono text-[11px] font-semibold tabular-nums text-amber-800">
                         {unreadRequiredAnnouncementsCount} belum dibaca
                       </span>
-                    </span>
-                  ) : null}
+                    ) : null}
+                    <Link
+                      href="/announcements"
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-teal-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
+                    >
+                      <span>Semua</span>
+                      <ArrowRight size={12} weight="bold" aria-hidden="true" />
+                    </Link>
+                  </div>
                 </div>
-              </CardHeader>
-              <CardBody className="space-y-3">
                 {highlightAnnouncements.length === 0 ? (
-                  <EmptyState
-                    title="Belum ada pengumuman aktif"
-                    description="Pengumuman, memo, dan SOP perusahaan akan tampil di sini."
-                  />
+                  <p className="py-6 text-center text-sm text-slate-600">
+                    Belum ada pengumuman aktif.
+                  </p>
                 ) : (
-                  <ul className="space-y-3">
+                  <ul className="divide-y divide-slate-200/80">
                     {highlightAnnouncements.map((item) => (
-                      <li
-                        key={item.id}
-                        className={[
-                          "rounded-md border border-l-[3px] border-slate-200 bg-slate-50 p-3.5",
-                          item.requiresAcknowledgment && !item.hasAcknowledged
-                            ? "border-l-amber-600"
-                            : "border-l-teal-700",
-                        ].join(" ")}
-                      >
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`inline-flex items-center rounded-sm border px-1.5 py-0.5 text-[11px] font-semibold ${ANNOUNCEMENT_CATEGORY_BADGE_CLASSES[item.category]}`}
-                          >
-                            {ANNOUNCEMENT_CATEGORY_LABELS[item.category]}
-                          </span>
-                          {item.isPinned ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800">
-                              <PushPin
-                                size={12}
-                                weight="fill"
-                                aria-hidden="true"
-                              />
-                              <span>Pinned</span>
-                            </span>
-                          ) : null}
-                          {item.requiresAcknowledgment ? (
-                            item.hasAcknowledged ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800">
-                                <CheckCircle
-                                  size={12}
-                                  weight="fill"
-                                  aria-hidden="true"
-                                />
-                                <span>Sudah Dibaca</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900">
-                                <WarningCircle
-                                  size={12}
-                                  weight="fill"
-                                  aria-hidden="true"
-                                />
-                                <span>Wajib Baca</span>
-                              </span>
-                            )
-                          ) : null}
-                        </div>
-                        <h3 className="mt-1.5 text-sm font-semibold text-slate-900">
+                      <li key={item.id} className="py-3">
+                        <p className="text-sm font-semibold text-slate-900">
                           {item.title}
-                        </h3>
-                        <p className="mt-1 line-clamp-2 text-xs text-slate-700">
+                        </p>
+                        <p className="mt-0.5 line-clamp-2 text-xs text-slate-600">
                           {item.content}
                         </p>
-                        <p className="mt-2 font-mono text-[11px] tabular-nums text-slate-500">
-                          Terbit {formatDateWib(item.publishedAt)}
+                        <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 font-mono text-[11px] tabular-nums text-slate-500">
+                          <span>{ANNOUNCEMENT_CATEGORY_LABELS[item.category]}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>{formatDateWib(item.publishedAt)}</span>
+                          {item.isPinned ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>Pinned</span>
+                            </>
+                          ) : null}
+                          {item.requiresAcknowledgment ? (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span
+                                className={
+                                  item.hasAcknowledged
+                                    ? "text-emerald-800"
+                                    : "font-semibold text-amber-800"
+                                }
+                              >
+                                {item.hasAcknowledged ? "Sudah dibaca" : "Wajib baca"}
+                              </span>
+                            </>
+                          ) : null}
                         </p>
                       </li>
                     ))}
                   </ul>
                 )}
-
-                <Link
-                  href="/announcements"
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-slate-300 bg-white px-3.5 text-sm font-semibold text-teal-800 transition-colors hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-700"
-                >
-                  <span>Buka Pusat Pengumuman & SOP</span>
-                  <ArrowRight size={16} weight="regular" aria-hidden="true" />
-                </Link>
-              </CardBody>
-            </Card>
-          ) : null}
+              </section>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </div>

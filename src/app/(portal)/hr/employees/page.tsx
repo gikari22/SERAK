@@ -58,10 +58,6 @@ export default async function EmployeesPage({
         <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900">
           Karyawan & Siklus Kerja
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Kelola akun karyawan, pembekuan/offboarding, rehire, serta sinkronisasi
-          master data CSV. Tidak ada penghapusan permanen (zero hard-delete).
-        </p>
       </div>
 
       <EmployeeDirectory
