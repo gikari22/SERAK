@@ -31,6 +31,7 @@ export interface EmployeeAuthRecord {
   departmentId: string;
   managerId: string | null;
   role: UserRole;
+  isSystemOwner?: boolean;
   status: EmploymentStatus;
   mustChangePassword: boolean;
 }
@@ -115,6 +116,7 @@ function createDefaultRbacDeps(): RbacDeps {
           departmentId: employees.departmentId,
           managerId: employees.managerId,
           role: employees.role,
+          isSystemOwner: employees.isSystemOwner,
           status: employees.status,
           mustChangePassword: employees.mustChangePassword,
         })
@@ -193,9 +195,19 @@ export async function requireActiveEmployee(
     departmentId: employee.departmentId,
     managerId: employee.managerId,
     role: employee.role,
+    isSystemOwner: employee.isSystemOwner === true,
     status: "active",
     mustChangePassword: employee.mustChangePassword,
   };
+}
+
+export function assertStrictSystemOwner(actor: ActiveEmployeeSession): void {
+  if (actor.role !== "admin" || actor.isSystemOwner !== true) {
+    throw new ForbiddenError(
+      "SYSTEM_OWNER_REQUIRED",
+      "Hanya Owner Sistem yang dapat mengubah status modul global.",
+    );
+  }
 }
 
 export function assertOwnerOrRoles(

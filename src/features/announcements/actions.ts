@@ -13,6 +13,7 @@ import {
 } from "@/shared/lib/demo";
 import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { requireModuleEnabled } from "@/features/feature-flags/guard";
 import { canManageAnnouncements } from "@/features/announcements/helpers";
 import { getAnnouncementReadReceipts } from "@/features/announcements/queries";
 import {
@@ -52,6 +53,7 @@ export async function createAnnouncementAction(
 ): Promise<AnnouncementActionResult<{ id: string; title: string }>> {
   try {
     const actor = await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
+    await requireModuleEnabled("announcements");
 
     if (isDemoMode()) {
       const parsed = createAnnouncementSchema.safeParse(input);
@@ -90,6 +92,7 @@ export async function updateAnnouncementAction(
 ): Promise<AnnouncementActionResult<{ id: string; title: string }>> {
   try {
     const actor = await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
+    await requireModuleEnabled("announcements");
 
     if (isDemoMode()) {
       const parsed = updateAnnouncementSchema.safeParse(input);
@@ -129,6 +132,7 @@ export async function togglePinAnnouncementAction(
 ): Promise<AnnouncementActionResult<{ id: string; isPinned: boolean }>> {
   try {
     const actor = await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
+    await requireModuleEnabled("announcements");
 
     if (isDemoMode()) {
       const parsed = togglePinAnnouncementSchema.safeParse(input);
@@ -174,6 +178,7 @@ export async function archiveAnnouncementAction(
 ): Promise<AnnouncementActionResult<{ id: string; isActive: boolean }>> {
   try {
     const actor = await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
+    await requireModuleEnabled("announcements");
 
     if (isDemoMode()) {
       const parsed = archiveAnnouncementSchema.safeParse(input);
@@ -226,6 +231,7 @@ export async function acknowledgeAnnouncementAction(
 > {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("announcements");
     const input: AcknowledgeAnnouncementInput = { announcementId };
 
     if (isDemoMode()) {
@@ -272,6 +278,7 @@ export async function getAnnouncementReadReceiptsAction(
 ): Promise<AnnouncementActionResult<AnnouncementReadStats>> {
   try {
     const actor = await requireActiveEmployee({ roles: ["hr_ga", "admin"] });
+    await requireModuleEnabled("announcements");
     if (!canManageAnnouncements(actor.role)) {
       throw new ForbiddenError(
         "FORBIDDEN",

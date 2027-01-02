@@ -10,6 +10,7 @@ import {
 } from "@/shared/lib/demo";
 import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { requireModuleEnabled } from "@/features/feature-flags/guard";
 import {
   assignSubscriptionSeatSchema,
   createSubscriptionSchema,
@@ -43,6 +44,7 @@ export async function createSubscriptionAction(
 ): Promise<SubscriptionActionResult> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("assets");
     if (isDemoMode()) {
       assertSubscriptionManager(actor);
       const parsed = createSubscriptionSchema.safeParse(input);
@@ -70,6 +72,7 @@ export async function updateSubscriptionAction(
 ): Promise<SubscriptionActionResult> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("assets");
     if (isDemoMode()) {
       assertSubscriptionManager(actor);
       const parsed = updateSubscriptionSchema.safeParse(input);
@@ -106,6 +109,7 @@ export async function assignSubscriptionSeatAction(
 ): Promise<SubscriptionActionResult> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("assets");
     if (isDemoMode()) {
       assertSubscriptionManager(actor);
       const parsed = assignSubscriptionSeatSchema.safeParse(input);
@@ -156,6 +160,7 @@ export async function revokeSubscriptionSeatAction(
 ): Promise<SubscriptionActionResult> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("assets");
     if (isDemoMode()) {
       assertSubscriptionManager(actor);
       const parsed = revokeSubscriptionSeatSchema.safeParse(input);
@@ -185,6 +190,7 @@ export async function revokeEmployeeSubscriptionSeatsAction(
 ): Promise<SubscriptionActionResult> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("assets");
     assertSubscriptionManager(actor);
 
     const parsed = revokeEmployeeSubscriptionSeatsSchema.safeParse({

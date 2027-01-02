@@ -36,6 +36,7 @@ import {
   StatusBadge,
 } from "@/shared/ui";
 import { RecordChatter } from "@/features/chatter/components/record-chatter";
+import { useEnabledModules } from "@/features/feature-flags/context";
 import {
   assignInventoryAssetAction,
   borrowAssetAction,
@@ -123,6 +124,7 @@ export function AssetsWorkspace({
   }, [initialLoans]);
 
   const [tab, setTab] = useState<AssetsTab>("catalog");
+  const { chatter: chatterEnabled } = useEnabledModules();
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [catalogStatusFilter, setCatalogStatusFilter] =
@@ -1237,7 +1239,7 @@ export function AssetsWorkspace({
                         weight="regular"
                         aria-hidden="true"
                       />
-                      <span>Detail & Chatter</span>
+                      <span>{chatterEnabled ? "Detail & Chatter" : "Detail"}</span>
                     </Button>
                   </div>
                 );

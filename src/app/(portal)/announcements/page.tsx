@@ -1,4 +1,5 @@
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { enforcePageModuleEnabled } from "@/features/feature-flags/guard";
 import { canManageAnnouncements } from "@/features/announcements/helpers";
 import {
   listAnnouncementDepartments,
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function AnnouncementsPage() {
   const actor = await requireActiveEmployee();
+  await enforcePageModuleEnabled("announcements");
   const [items, departments] = await Promise.all([
     listAnnouncementsForActor(actor),
     listAnnouncementDepartments(),

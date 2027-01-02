@@ -33,8 +33,10 @@ const INITIAL_STATE: SettingsActionState = {};
 
 export function ApprovalRulesForm({
   rules,
+  canRunSweep = true,
 }: {
   rules: ApprovalRuleRecord[];
+  canRunSweep?: boolean;
 }) {
   const [state, formAction, isPending] = useActionState(
     saveApprovalRulesAction,
@@ -79,16 +81,18 @@ export function ApprovalRulesForm({
             </p>
           </div>
 
-          <Button
-            type="button"
-            variant="secondary"
-            isLoading={isSweeping}
-            loadingText="Memindai..."
-            onClick={handleRunSweep}
-          >
-            <Play size={16} weight="fill" aria-hidden="true" />
-            <span>Jalankan Sweep Eskalasi</span>
-          </Button>
+          {canRunSweep ? (
+            <Button
+              type="button"
+              variant="secondary"
+              isLoading={isSweeping}
+              loadingText="Memindai..."
+              onClick={handleRunSweep}
+            >
+              <Play size={16} weight="fill" aria-hidden="true" />
+              <span>Jalankan Sweep Eskalasi</span>
+            </Button>
+          ) : null}
         </div>
       </CardHeader>
       <CardBody className="space-y-5">

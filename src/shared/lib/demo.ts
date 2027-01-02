@@ -4,6 +4,11 @@ import {
   type EmploymentContractType,
 } from "@/shared/constants/defaults";
 import {
+  DEFAULT_ENABLED_MODULES,
+  normalizeEnabledModules,
+  type EnabledModulesMap,
+} from "@/features/feature-flags/helpers";
+import {
   USER_ROLES,
   type EmploymentStatus,
   type RehireStatus,
@@ -265,6 +270,7 @@ export interface DemoEmployeeFixture {
   departmentId: string;
   managerId: string | null;
   role: UserRole;
+  isSystemOwner?: boolean;
   status: EmploymentStatus;
   contractType: EmploymentContractType;
   jobTitle: string;
@@ -359,6 +365,7 @@ export const DEMO_EMPLOYEES: readonly DemoEmployeeFixture[] = [
     departmentId: DEPT_IT_ID,
     managerId: null,
     role: "admin",
+    isSystemOwner: true,
     status: "active",
     contractType: "pkwtt",
     jobTitle: "IT System Administrator",
@@ -615,6 +622,7 @@ function toActiveSession(emp: DemoEmployeeFixture): ActiveEmployeeSession {
     departmentId: emp.departmentId,
     managerId: emp.managerId,
     role: emp.role,
+    isSystemOwner: emp.isSystemOwner === true,
     status: "active",
     mustChangePassword: false,
   };
@@ -667,7 +675,8 @@ export const DEMO_ROLE_CARDS: readonly DemoRoleCardItem[] = [
     nik: DEMO_ACCOUNTS.admin.nik,
     fullName: DEMO_ACCOUNTS.admin.fullName,
     departmentCode: "IT",
-    summary: "Akses penuh seluruh modul + pengaturan kebijakan, denda & SLA",
+    summary:
+      "Owner Sistem: akses penuh seluruh modul, kontrol feature flags global, kebijakan & SLA",
   },
 ];
 
@@ -3592,7 +3601,29 @@ const demoAnnouncementOverrides = new Map<
 const demoEscalatedRequestsMap = new Map<string, string>();
 let demoAnnouncementSeq = 100;
 
+const demoGlobalStore = globalThis as typeof globalThis & {
+  __serakDemoEnabledModules?: EnabledModulesMap;
+};
+
+export function getDemoEnabledModules(): EnabledModulesMap {
+  if (!demoGlobalStore.__serakDemoEnabledModules) {
+    demoGlobalStore.__serakDemoEnabledModules = { ...DEFAULT_ENABLED_MODULES };
+  }
+  return { ...demoGlobalStore.__serakDemoEnabledModules };
+}
+
+export function setDemoEnabledModules(input: unknown): EnabledModulesMap {
+  const next = normalizeEnabledModules(input);
+  demoGlobalStore.__serakDemoEnabledModules = { ...next };
+  return { ...next };
+}
+
+export function resetDemoEnabledModules(): void {
+  demoGlobalStore.__serakDemoEnabledModules = { ...DEFAULT_ENABLED_MODULES };
+}
+
 export function resetDemoGovernanceState(): void {
+  resetDemoEnabledModules();
   demoAnnouncementReadsMap.clear();
   for (const r of INITIAL_DEMO_ANNOUNCEMENT_READS) {
     demoAnnouncementReadsMap.set(

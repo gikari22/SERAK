@@ -2,7 +2,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { closeDb, getDb, type DbClient } from "@/db";
 import {
   account,
@@ -25,6 +25,7 @@ import {
   SYSTEM_SETTING_KEYS,
   type EmploymentContractType,
 } from "@/shared/constants/defaults";
+import { DEFAULT_ENABLED_MODULES } from "@/features/feature-flags/helpers";
 import { logAudit } from "@/shared/lib/audit";
 import { toInternalAuthEmail } from "@/shared/lib/auth";
 import { calculateAnnualLeaveEntitlement } from "@/shared/lib/hr-rules";
@@ -46,6 +47,7 @@ export interface SeedAccountPayload {
   displayUsername: string;
   departmentCode: string;
   role: "employee" | "lead" | "hr_ga" | "admin";
+  isSystemOwner: boolean;
   contractType: EmploymentContractType;
   joinDate: string;
   jobTitle: string;
@@ -109,6 +111,12 @@ export function buildSeedPayload(
         description:
           "Kebijakan HR Indonesia: syarat masa kerja cuti tahunan, tarif lembur per jam per jenis kontrak, dan aturan THR.",
       },
+      {
+        key: SYSTEM_SETTING_KEYS.ENABLED_MODULES,
+        valueJson: { ...DEFAULT_ENABLED_MODULES },
+        description:
+          "Konfigurasi modul fitur global SERAK (Owner-only feature flags).",
+      },
     ],
     approvalRules: DEFAULT_APPROVAL_RULES,
     accounts: [...SEED_ACCOUNTS, ...SEED_SAMPLE_EMPLOYEES].map((item) => ({
@@ -120,6 +128,7 @@ export function buildSeedPayload(
       displayUsername: item.nik,
       departmentCode: item.departmentCode,
       role: item.role,
+      isSystemOwner: item.nik === "ADM001",
       contractType: item.contractType,
       joinDate: item.joinDate,
       jobTitle: item.jobTitle,
@@ -192,13 +201,21 @@ export async function runSeed(dbClient?: DbClient): Promise<SeedSummary> {
       summary.approvalRulesInserted += inserted.length;
     }
 
-    // 4. Seed starter + sample accounts (idempotent)
+    // 4. Seed starter + sample accounts (idempotent, single system owner lock)
     const employeeIdByNik = new Map<string, string>();
     const existingEmployees = await tx
-      .select({ id: employees.id, nik: employees.nik })
+      .select({
+        id: employees.id,
+        nik: employees.nik,
+        isSystemOwner: employees.isSystemOwner,
+      })
       .from(employees);
+    let hasSystemOwner = false;
     for (const row of existingEmployees) {
       employeeIdByNik.set(row.nik, row.id);
+      if (row.isSystemOwner) {
+        hasSystemOwner = true;
+      }
     }
 
     for (const starter of payload.accounts) {
@@ -214,6 +231,9 @@ export async function runSeed(dbClient?: DbClient): Promise<SeedSummary> {
       const managerId = starter.managerNik
         ? (employeeIdByNik.get(starter.managerNik) ?? null)
         : null;
+
+      const assignAsOwner =
+        !hasSystemOwner && starter.role === "admin" && starter.isSystemOwner;
 
       const authUserId = randomUUID();
       await tx.insert(user).values({
@@ -243,6 +263,7 @@ export async function runSeed(dbClient?: DbClient): Promise<SeedSummary> {
           departmentId,
           managerId,
           role: starter.role,
+          isSystemOwner: assignAsOwner,
           status: "active",
           contractType: starter.contractType,
           mustChangePassword: true,
@@ -252,6 +273,10 @@ export async function runSeed(dbClient?: DbClient): Promise<SeedSummary> {
 
       if (!createdEmployee) {
         throw new Error(`Gagal membuat data karyawan seed untuk ${starter.nik}`);
+      }
+
+      if (assignAsOwner) {
+        hasSystemOwner = true;
       }
 
       employeeIdByNik.set(starter.nik, createdEmployee.id);
@@ -306,6 +331,26 @@ export async function runSeed(dbClient?: DbClient): Promise<SeedSummary> {
             .set({ managerId: mgrId })
             .where(eq(employees.id, empId));
         }
+      }
+    }
+
+    // Fallback: jika database lama belum punya Owner Sistem, promosikan 1 admin aktif paling awal
+    if (!hasSystemOwner) {
+      const [earliestActiveAdmin] = await tx
+        .select({ id: employees.id })
+        .from(employees)
+        .where(
+          and(eq(employees.role, "admin"), eq(employees.status, "active")),
+        )
+        .orderBy(asc(employees.createdAt))
+        .limit(1);
+
+      if (earliestActiveAdmin) {
+        await tx
+          .update(employees)
+          .set({ isSystemOwner: true, updatedAt: new Date() })
+          .where(eq(employees.id, earliestActiveAdmin.id));
+        hasSystemOwner = true;
       }
     }
 

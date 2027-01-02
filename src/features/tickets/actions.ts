@@ -12,6 +12,7 @@ import {
   requireActiveEmployee,
   type ActiveEmployeeSession,
 } from "@/shared/lib/rbac";
+import { requireModuleEnabled } from "@/features/feature-flags/guard";
 import {
   addTicketCommentSchema,
   createTicketSchema,
@@ -59,6 +60,7 @@ export async function createTicketAction(
 > {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("tickets");
     if (isDemoMode()) {
       const parsed = createTicketSchema.safeParse(input);
       if (!parsed.success) {
@@ -103,6 +105,7 @@ export async function updateTicketAction(
 > {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("tickets");
     if (isDemoMode()) {
       const parsed = updateTicketSchema.safeParse(input);
       if (!parsed.success) {
@@ -150,6 +153,7 @@ export async function addTicketCommentAction(
 ): Promise<TicketActionResult<{ id: string; ticketNo: string }>> {
   try {
     const actor = await requireActiveEmployee();
+    await requireModuleEnabled("tickets");
     if (isDemoMode()) {
       const parsed = addTicketCommentSchema.safeParse(input);
       if (!parsed.success) {

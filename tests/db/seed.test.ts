@@ -40,6 +40,18 @@ describe("db/seed", () => {
         expect.objectContaining({
           key: "hr_compensation_policy",
         }),
+        expect.objectContaining({
+          key: "enabled_modules",
+          valueJson: {
+            hr_requests: true,
+            approvals: true,
+            assets: true,
+            tickets: true,
+            announcements: true,
+            analytics: true,
+            chatter: true,
+          },
+        }),
       ]),
     );
 
@@ -84,6 +96,12 @@ describe("db/seed", () => {
     expect(warehouseEmployee?.authEmail).toBe("kry001@internal.serak.local");
     expect(warehouseEmployee?.managerNik).toBe("SPV001");
     expect(warehouseEmployee?.mustChangePassword).toBe(true);
+    expect(warehouseEmployee?.isSystemOwner).toBe(false);
+
+    const systemOwners = payload.accounts.filter((a) => a.isSystemOwner);
+    expect(systemOwners).toHaveLength(1);
+    expect(systemOwners[0]?.nik).toBe("ADM001");
+    expect(systemOwners[0]?.role).toBe("admin");
     expect(payload.currentYear).toBe(2026);
   });
 

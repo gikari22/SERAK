@@ -1,4 +1,5 @@
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { enforcePageModuleEnabled } from "@/features/feature-flags/guard";
 import {
   getTicketSlaHours,
   listTicketAssigneeOptions,
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function TicketsPage() {
   const actor = await requireActiveEmployee();
+  await enforcePageModuleEnabled("tickets");
 
   const [initialTickets, departments, assignees, slaHours] = await Promise.all([
     listTickets(actor),

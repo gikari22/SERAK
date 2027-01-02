@@ -10,12 +10,14 @@ import {
 } from "@/features/employees/queries";
 import { getGlobalAssetLoanPolicy } from "@/features/settings/queries";
 import { getSubscriptionsWorkspace } from "@/features/subscriptions/queries";
+import { enforcePageModuleEnabled } from "@/features/feature-flags/guard";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
 export default async function AssetsPage() {
   const actor = await requireActiveEmployee();
+  await enforcePageModuleEnabled("assets");
   const isRegularEmployee = actor.role === "employee";
   const canManageAssets = actor.role === "hr_ga" || actor.role === "admin";
 

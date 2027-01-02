@@ -1,21 +1,24 @@
 import { redirect } from "next/navigation";
 import { ForbiddenError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { isStrictSystemOwner } from "@/features/feature-flags/helpers";
 import { listActiveDepartments } from "@/features/employees/queries";
 import { getAdminSettingsBundle } from "@/features/settings/queries";
 import { ApprovalRulesForm } from "@/features/settings/components/approval-rules-form";
 import { AssetPolicyForm } from "@/features/settings/components/asset-policy-form";
 import { CategoryOverrideManager } from "@/features/settings/components/category-override-manager";
+import { GlobalModuleControlPanel } from "@/features/settings/components/global-module-control-panel";
 import { HrPolicyForm } from "@/features/settings/components/hr-policy-form";
 import { TicketSlaForm } from "@/features/settings/components/ticket-sla-form";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSettingsPage() {
+  let actor: Awaited<ReturnType<typeof requireActiveEmployee>> | null = null;
   let forbidden = false;
 
   try {
-    await requireActiveEmployee({ roles: ["admin"] });
+    actor = await requireActiveEmployee({ roles: ["admin", "hr_ga"] });
   } catch (error) {
     if (error instanceof ForbiddenError) {
       forbidden = true;
@@ -24,13 +27,16 @@ export default async function AdminSettingsPage() {
     }
   }
 
-  if (forbidden) {
+  if (forbidden || !actor) {
     redirect("/dashboard");
   }
 
+  const isAdmin = actor.role === "admin";
+  const canEditGlobalModules = isStrictSystemOwner(actor);
+
   const [bundle, departments] = await Promise.all([
     getAdminSettingsBundle(),
-    listActiveDepartments(),
+    isAdmin ? listActiveDepartments() : Promise.resolve([]),
   ]);
 
   return (
@@ -45,14 +51,28 @@ export default async function AdminSettingsPage() {
         </p>
       </div>
 
-      <HrPolicyForm initialPolicy={bundle.hrCompensationPolicy} />
-      <AssetPolicyForm initialPolicy={bundle.assetLoanPolicy} />
-      <CategoryOverrideManager
-        categories={bundle.assetCategories}
-        departments={departments}
+      <GlobalModuleControlPanel
+        initialModules={bundle.enabledModules}
+        canEdit={canEditGlobalModules}
       />
-      <ApprovalRulesForm rules={bundle.approvalRules} />
-      <TicketSlaForm initialSla={bundle.ticketSlaHours} />
+
+      {isAdmin ? (
+        <>
+          <HrPolicyForm initialPolicy={bundle.hrCompensationPolicy} />
+          <AssetPolicyForm initialPolicy={bundle.assetLoanPolicy} />
+          <CategoryOverrideManager
+            categories={bundle.assetCategories}
+            departments={departments}
+          />
+        </>
+      ) : null}
+
+      <ApprovalRulesForm
+        rules={bundle.approvalRules}
+        canRunSweep={isAdmin}
+      />
+
+      {isAdmin ? <TicketSlaForm initialSla={bundle.ticketSlaHours} /> : null}
     </div>
   );
 }

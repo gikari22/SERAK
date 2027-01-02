@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   type AnyPgColumn,
   boolean,
@@ -7,6 +8,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
@@ -32,41 +34,50 @@ export const departments = pgTable("departments", {
     .defaultNow(),
 });
 
-export const employees = pgTable("employees", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  authUserId: text("auth_user_id")
-    .notNull()
-    .unique()
-    .references(() => user.id, { onDelete: "restrict" }),
-  nik: varchar("nik", { length: 32 }).notNull().unique(),
-  erpEmployeeId: varchar("erp_employee_id", { length: 64 }).unique(),
-  fullName: varchar("full_name", { length: 150 }).notNull(),
-  email: varchar("email", { length: 150 }).unique(),
-  phone: varchar("phone", { length: 30 }),
-  departmentId: uuid("department_id")
-    .notNull()
-    .references(() => departments.id, { onDelete: "restrict" }),
-  managerId: uuid("manager_id").references((): AnyPgColumn => employees.id, {
-    onDelete: "restrict",
-  }),
-  role: userRoleEnum("role").notNull().default("employee"),
-  status: employmentStatusEnum("status").notNull().default("active"),
-  contractType: employmentContractTypeEnum("contract_type")
-    .notNull()
-    .default("pkwt"),
-  mustChangePassword: boolean("must_change_password").notNull().default(true),
-  rehireEligible: rehireStatusEnum("rehire_eligible"),
-  currentJoinDate: date("current_join_date").notNull(),
-  exitDate: date("exit_date"),
-  exitReason: text("exit_reason"),
-  hrNotes: text("hr_notes"),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const employees = pgTable(
+  "employees",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    authUserId: text("auth_user_id")
+      .notNull()
+      .unique()
+      .references(() => user.id, { onDelete: "restrict" }),
+    nik: varchar("nik", { length: 32 }).notNull().unique(),
+    erpEmployeeId: varchar("erp_employee_id", { length: 64 }).unique(),
+    fullName: varchar("full_name", { length: 150 }).notNull(),
+    email: varchar("email", { length: 150 }).unique(),
+    phone: varchar("phone", { length: 30 }),
+    departmentId: uuid("department_id")
+      .notNull()
+      .references(() => departments.id, { onDelete: "restrict" }),
+    managerId: uuid("manager_id").references((): AnyPgColumn => employees.id, {
+      onDelete: "restrict",
+    }),
+    role: userRoleEnum("role").notNull().default("employee"),
+    isSystemOwner: boolean("is_system_owner").notNull().default(false),
+    status: employmentStatusEnum("status").notNull().default("active"),
+    contractType: employmentContractTypeEnum("contract_type")
+      .notNull()
+      .default("pkwt"),
+    mustChangePassword: boolean("must_change_password").notNull().default(true),
+    rehireEligible: rehireStatusEnum("rehire_eligible"),
+    currentJoinDate: date("current_join_date").notNull(),
+    exitDate: date("exit_date"),
+    exitReason: text("exit_reason"),
+    hrNotes: text("hr_notes"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("idx_employees_single_system_owner")
+      .on(table.isSystemOwner)
+      .where(sql`${table.isSystemOwner} = true`),
+  ],
+);
 
 export const employmentHistories = pgTable(
   "employment_histories",

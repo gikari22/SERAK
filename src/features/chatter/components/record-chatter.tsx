@@ -18,6 +18,7 @@ import {
 import type { UserRole } from "@/shared/constants/roles";
 import { isDemoMode } from "@/shared/lib/demo";
 import { Button, FormField, Textarea } from "@/shared/ui";
+import { useEnabledModules } from "@/features/feature-flags/context";
 import {
   addRecordNoteAction,
   getRecordChatterAction,
@@ -34,6 +35,7 @@ export interface RecordChatterProps {
   actorRole: UserRole;
   title?: string;
   className?: string;
+  enabled?: boolean;
 }
 
 const MAX_NOTE_LENGTH = 2000;
@@ -107,7 +109,15 @@ function AuditActionIcon({ action }: { action: string }) {
   return <ArrowsClockwise size={14} weight="regular" aria-hidden="true" />;
 }
 
-export function RecordChatter({
+export function RecordChatter(props: RecordChatterProps) {
+  const enabledModules = useEnabledModules();
+  if (props.enabled === false || !enabledModules.chatter) {
+    return null;
+  }
+  return <RecordChatterInner {...props} />;
+}
+
+function RecordChatterInner({
   entityType,
   entityId,
   actorRole,
