@@ -11,6 +11,10 @@ import {
 import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
 import {
+  canRoleBeDelegate,
+  isDelegationActiveOnDate,
+} from "@/features/approvals/helpers";
+import {
   approveRequestSchema,
   createDelegationSchema,
   rejectRequestSchema,
@@ -61,14 +65,23 @@ export async function approveHrRequestAction(
       );
       const isHrOrAdmin = actor.role === "hr_ga" || actor.role === "admin";
       if (existing) {
+        const delegatedToActor =
+          existing.currentLeadId !== null &&
+          DEMO_APPROVER_DELEGATIONS.some(
+            (d) =>
+              d.leadId === existing.currentLeadId &&
+              d.delegateId === actor.id &&
+              isDelegationActiveOnDate(d),
+          );
         if (
           existing.status === "waiting_lead" &&
           actor.role === "lead" &&
-          existing.currentLeadId !== actor.id
+          existing.currentLeadId !== actor.id &&
+          !delegatedToActor
         ) {
           throw new ForbiddenError(
             "FORBIDDEN",
-            "Anda hanya dapat menyetujui pengajuan dari bawahan langsung Anda.",
+            "Anda hanya dapat menyetujui pengajuan dari bawahan langsung atau delegasi aktif Anda.",
           );
         }
         if (existing.status === "pending_hr" && !isHrOrAdmin) {
@@ -133,14 +146,23 @@ export async function rejectHrRequestAction(
       );
       const isHrOrAdmin = actor.role === "hr_ga" || actor.role === "admin";
       if (existing) {
+        const delegatedToActor =
+          existing.currentLeadId !== null &&
+          DEMO_APPROVER_DELEGATIONS.some(
+            (d) =>
+              d.leadId === existing.currentLeadId &&
+              d.delegateId === actor.id &&
+              isDelegationActiveOnDate(d),
+          );
         if (
           existing.status === "waiting_lead" &&
           actor.role === "lead" &&
-          existing.currentLeadId !== actor.id
+          existing.currentLeadId !== actor.id &&
+          !delegatedToActor
         ) {
           throw new ForbiddenError(
             "FORBIDDEN",
-            "Anda hanya dapat menolak pengajuan dari bawahan langsung Anda.",
+            "Anda hanya dapat menolak pengajuan dari bawahan langsung atau delegasi aktif Anda.",
           );
         }
         if (existing.status === "pending_hr" && !isHrOrAdmin) {
@@ -206,6 +228,11 @@ export async function createApproverDelegationAction(
       const delegate = DEMO_EMPLOYEES.find(
         (e) => e.id === parsed.data.delegateId && e.status === "active",
       );
+      if (delegate && !canRoleBeDelegate(delegate.role)) {
+        throw new ValidationError(
+          "Kandidat delegasi harus memiliki role Atasan/Lead, HR/GA, atau Admin.",
+        );
+      }
 
       return {
         ok: true,

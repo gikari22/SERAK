@@ -11,6 +11,7 @@ import {
   Flask,
   GearSix,
   House,
+  Megaphone,
   Package,
   Ticket,
   UsersThree,
@@ -35,6 +36,7 @@ interface NavItem {
   mobileLabel: string;
   icon:
     | "home"
+    | "announcements"
     | "assets"
     | "requests"
     | "approvals"
@@ -50,6 +52,13 @@ const SIDEBAR_NAV_ITEMS: readonly NavItem[] = [
     label: "Beranda",
     mobileLabel: "Beranda",
     icon: "home",
+    roles: ["employee", "lead", "hr_ga", "admin"],
+  },
+  {
+    href: "/announcements",
+    label: "Pengumuman & SOP",
+    mobileLabel: "Info & SOP",
+    icon: "announcements",
     roles: ["employee", "lead", "hr_ga", "admin"],
   },
   {
@@ -97,10 +106,10 @@ const SIDEBAR_NAV_ITEMS: readonly NavItem[] = [
 ];
 
 const MOBILE_NAV_BY_ROLE: Record<UserRole, readonly string[]> = {
-  employee: ["/dashboard", "/requests", "/tickets", "/assets"],
-  lead: ["/dashboard", "/requests", "/approvals", "/tickets", "/assets"],
-  hr_ga: ["/dashboard", "/approvals", "/hr/employees", "/tickets", "/assets"],
-  admin: ["/dashboard", "/hr/employees", "/admin/settings", "/assets"],
+  employee: ["/dashboard", "/announcements", "/requests", "/tickets", "/assets"],
+  lead: ["/dashboard", "/announcements", "/approvals", "/tickets", "/assets"],
+  hr_ga: ["/dashboard", "/announcements", "/approvals", "/hr/employees", "/assets"],
+  admin: ["/dashboard", "/announcements", "/hr/employees", "/admin/settings", "/assets"],
 };
 
 const HR_ADMIN_HREFS: readonly string[] = ["/hr/employees", "/admin/settings"];
@@ -124,6 +133,8 @@ function NavIcon({
   switch (icon) {
     case "home":
       return <House {...props} />;
+    case "announcements":
+      return <Megaphone {...props} />;
     case "assets":
       return <Package {...props} />;
     case "requests":
@@ -142,6 +153,7 @@ function NavIcon({
 export interface PortalShellProps {
   employee: ActiveEmployeeSession;
   unreadNotificationCount: number;
+  unreadAnnouncementCount?: number;
   logoutSlot: ReactNode;
   mobileLogoutSlot: ReactNode;
   children: ReactNode;
@@ -151,6 +163,7 @@ export interface PortalShellProps {
 export function PortalShell({
   employee,
   unreadNotificationCount,
+  unreadAnnouncementCount = 0,
   initialNotifications = [],
   logoutSlot,
   mobileLogoutSlot,
@@ -244,7 +257,20 @@ export function PortalShell({
                         />
                       ) : null}
                       <NavIcon icon={item.icon} active={active} size={20} />
-                      <span className="truncate">{item.label}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {item.label}
+                      </span>
+                      {item.href === "/announcements" &&
+                      unreadAnnouncementCount > 0 ? (
+                        <span
+                          aria-label={`${unreadAnnouncementCount} pengumuman wajib baca belum dikonfirmasi`}
+                          className="inline-flex min-w-5 items-center justify-center rounded-sm bg-amber-400 px-1.5 py-0.5 font-mono text-[11px] font-bold leading-none tabular-nums text-slate-950"
+                        >
+                          {unreadAnnouncementCount > 99
+                            ? "99+"
+                            : unreadAnnouncementCount}
+                        </span>
+                      ) : null}
                     </Link>
                   );
                 })}
@@ -383,7 +409,20 @@ export function PortalShell({
                       className="absolute inset-x-3 top-0 h-[3px] bg-teal-700"
                     />
                   ) : null}
-                  <NavIcon icon={item.icon} active={active} size={22} />
+                  <span className="relative inline-flex">
+                    <NavIcon icon={item.icon} active={active} size={22} />
+                    {item.href === "/announcements" &&
+                    unreadAnnouncementCount > 0 ? (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -right-2 -top-1 inline-flex min-w-4 items-center justify-center rounded-sm bg-amber-600 px-1 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-white"
+                      >
+                        {unreadAnnouncementCount > 9
+                          ? "9+"
+                          : unreadAnnouncementCount}
+                      </span>
+                    ) : null}
+                  </span>
                   <span className="truncate">{item.mobileLabel}</span>
                 </Link>
               </li>

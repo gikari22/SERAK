@@ -1,5 +1,5 @@
-import { and, eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { getDb, type DbOrTx } from "@/db";
 import {
   approverDelegations,
   employees,
@@ -10,6 +10,10 @@ import {
 import { logAudit } from "@/shared/lib/audit";
 import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
 import type { LeavePayload } from "@/features/requests/types";
+import {
+  canRoleBeDelegate,
+  isDelegationActiveOnDate,
+} from "@/features/approvals/helpers";
 import type { ApprovalActor } from "@/features/approvals/queries";
 import {
   approveRequestSchema,
@@ -21,6 +25,111 @@ import {
   type RejectRequestInput,
   type RevokeDelegationInput,
 } from "@/features/approvals/schemas";
+
+async function findActiveDelegationForLeadAction(
+  tx: DbOrTx,
+  currentLeadId: string | null,
+  requesterId: string,
+  actorId: string,
+  now: Date,
+): Promise<{
+  isAuthorizedViaDelegation: boolean;
+  actedOnBehalfOf: string | null;
+  delegatorName: string | null;
+}> {
+  if (!currentLeadId) {
+    return {
+      isAuthorizedViaDelegation: false,
+      actedOnBehalfOf: null,
+      delegatorName: null,
+    };
+  }
+
+  // Kasus 1: currentLeadId adalah delegator asli, dan actorId adalah delegate aktifnya
+  if (currentLeadId !== actorId) {
+    const rows = await tx
+      .select({
+        id: approverDelegations.id,
+        leadId: approverDelegations.leadId,
+        delegateId: approverDelegations.delegateId,
+        startDate: approverDelegations.startDate,
+        endDate: approverDelegations.endDate,
+        isActive: approverDelegations.isActive,
+        revokedAt: approverDelegations.revokedAt,
+        leadName: employees.fullName,
+      })
+      .from(approverDelegations)
+      .innerJoin(employees, eq(approverDelegations.leadId, employees.id))
+      .where(
+        and(
+          eq(approverDelegations.leadId, currentLeadId),
+          eq(approverDelegations.delegateId, actorId),
+          eq(approverDelegations.isActive, true),
+          isNull(approverDelegations.revokedAt),
+        ),
+      );
+
+    const active = rows.find((d) => isDelegationActiveOnDate(d, now));
+    if (active) {
+      return {
+        isAuthorizedViaDelegation: true,
+        actedOnBehalfOf: active.leadId,
+        delegatorName: active.leadName,
+      };
+    }
+    return {
+      isAuthorizedViaDelegation: false,
+      actedOnBehalfOf: null,
+      delegatorName: null,
+    };
+  }
+
+  // Kasus 2: currentLeadId === actorId, cek apakah sebenarnya ditugaskan via delegasi dari managerId pemohon
+  const [requester] = await tx
+    .select({ managerId: employees.managerId })
+    .from(employees)
+    .where(eq(employees.id, requesterId))
+    .limit(1);
+
+  if (requester?.managerId && requester.managerId !== actorId) {
+    const rows = await tx
+      .select({
+        id: approverDelegations.id,
+        leadId: approverDelegations.leadId,
+        delegateId: approverDelegations.delegateId,
+        startDate: approverDelegations.startDate,
+        endDate: approverDelegations.endDate,
+        isActive: approverDelegations.isActive,
+        revokedAt: approverDelegations.revokedAt,
+        leadName: employees.fullName,
+      })
+      .from(approverDelegations)
+      .innerJoin(employees, eq(approverDelegations.leadId, employees.id))
+      .where(
+        and(
+          eq(approverDelegations.leadId, requester.managerId),
+          eq(approverDelegations.delegateId, actorId),
+          eq(approverDelegations.isActive, true),
+          isNull(approverDelegations.revokedAt),
+        ),
+      );
+
+    const active = rows.find((d) => isDelegationActiveOnDate(d, now));
+    if (active) {
+      return {
+        isAuthorizedViaDelegation: true,
+        actedOnBehalfOf: active.leadId,
+        delegatorName: active.leadName,
+      };
+    }
+  }
+
+  return {
+    isAuthorizedViaDelegation: false,
+    actedOnBehalfOf: null,
+    delegatorName: null,
+  };
+}
 
 export async function approveHrRequest(
   actor: ApprovalActor,
@@ -59,11 +168,22 @@ export async function approveHrRequest(
     const isHrOrAdmin = actor.role === "hr_ga" || actor.role === "admin";
 
     if (existing.status === "waiting_lead") {
+      const delegationCheck = await findActiveDelegationForLeadAction(
+        tx,
+        existing.currentLeadId,
+        existing.requesterId,
+        actor.id,
+        now,
+      );
+
       if (actor.role === "lead") {
-        if (existing.currentLeadId !== actor.id) {
+        if (
+          existing.currentLeadId !== actor.id &&
+          !delegationCheck.isAuthorizedViaDelegation
+        ) {
           throw new ForbiddenError(
             "FORBIDDEN",
-            "Anda hanya dapat menyetujui pengajuan dari bawahan langsung Anda.",
+            "Anda hanya dapat menyetujui pengajuan dari bawahan langsung atau delegasi aktif Anda.",
           );
         }
         if (existing.requesterId === actor.id) {
@@ -90,14 +210,16 @@ export async function approveHrRequest(
           status: requests.status,
         });
 
+      const defaultNote = delegationCheck.actedOnBehalfOf
+        ? `Disetujui tahap 1 via delegasi atas nama ${delegationCheck.delegatorName ?? "Atasan"}, diteruskan ke HR.`
+        : "Disetujui tahap 1 oleh Atasan, diteruskan ke HR.";
+
       await tx.insert(requestApprovals).values({
         requestId: existing.id,
         stepLevel: 1,
         actorId: actor.id,
         action: "approve",
-        note:
-          parsed.data.note ||
-          "Disetujui tahap 1 oleh Atasan, diteruskan ke HR.",
+        note: parsed.data.note || defaultNote,
       });
 
       await logAudit(
@@ -108,7 +230,12 @@ export async function approveHrRequest(
           entityType: "hr_request",
           entityId: existing.id,
           beforeData: { status: existing.status },
-          afterData: { status: nextStatus },
+          afterData: {
+            status: nextStatus,
+            ...(delegationCheck.actedOnBehalfOf
+              ? { actedOnBehalfOf: delegationCheck.actedOnBehalfOf }
+              : {}),
+          },
         },
         tx,
       );
@@ -240,13 +367,38 @@ export async function rejectHrRequest(
 
     const isHrOrAdmin = actor.role === "hr_ga" || actor.role === "admin";
     const stepLevel = existing.status === "waiting_lead" ? 1 : 2;
+    let actedOnBehalfOf: string | null = null;
+    let delegatorName: string | null = null;
 
-    if (stepLevel === 1 && actor.role === "lead") {
-      if (existing.currentLeadId !== actor.id) {
-        throw new ForbiddenError(
-          "FORBIDDEN",
-          "Anda hanya dapat menolak pengajuan dari bawahan langsung Anda.",
-        );
+    if (stepLevel === 1) {
+      const delegationCheck = await findActiveDelegationForLeadAction(
+        tx,
+        existing.currentLeadId,
+        existing.requesterId,
+        actor.id,
+        now,
+      );
+      actedOnBehalfOf = delegationCheck.actedOnBehalfOf;
+      delegatorName = delegationCheck.delegatorName;
+
+      if (actor.role === "lead") {
+        if (
+          existing.currentLeadId !== actor.id &&
+          !delegationCheck.isAuthorizedViaDelegation
+        ) {
+          throw new ForbiddenError(
+            "FORBIDDEN",
+            "Anda hanya dapat menolak pengajuan dari bawahan langsung atau delegasi aktif Anda.",
+          );
+        }
+        if (existing.requesterId === actor.id) {
+          throw new ForbiddenError(
+            "FORBIDDEN",
+            "Anda tidak dapat menolak pengajuan milik sendiri.",
+          );
+        }
+      } else if (!isHrOrAdmin) {
+        throw new ForbiddenError("FORBIDDEN", "Tidak memiliki izin menolak.");
       }
     } else if (stepLevel === 2 && !isHrOrAdmin) {
       throw new ForbiddenError(
@@ -276,7 +428,9 @@ export async function rejectHrRequest(
       stepLevel,
       actorId: actor.id,
       action: "reject",
-      note: parsed.data.reason,
+      note: actedOnBehalfOf
+        ? `[Via Delegasi atas nama ${delegatorName ?? "Atasan"}] ${parsed.data.reason}`
+        : parsed.data.reason,
     });
 
     await logAudit(
@@ -287,7 +441,11 @@ export async function rejectHrRequest(
         entityType: "hr_request",
         entityId: existing.id,
         beforeData: { status: existing.status },
-        afterData: { status: "rejected", rejectReason: parsed.data.reason },
+        afterData: {
+          status: "rejected",
+          rejectReason: parsed.data.reason,
+          ...(actedOnBehalfOf ? { actedOnBehalfOf } : {}),
+        },
       },
       tx,
     );
@@ -321,6 +479,7 @@ export async function createApproverDelegation(
         id: employees.id,
         fullName: employees.fullName,
         nik: employees.nik,
+        role: employees.role,
         status: employees.status,
       })
       .from(employees)
@@ -333,6 +492,14 @@ export async function createApproverDelegation(
       );
     }
 
+    if (!canRoleBeDelegate(delegate.role)) {
+      throw new ValidationError(
+        "Kandidat delegasi harus memiliki role Atasan/Lead, HR/GA, atau Admin.",
+      );
+    }
+
+    const cleanReason = parsed.data.reason?.trim() || null;
+
     const [created] = await tx
       .insert(approverDelegations)
       .values({
@@ -340,23 +507,11 @@ export async function createApproverDelegation(
         delegateId: delegate.id,
         startDate: parsed.data.startDate,
         endDate: parsed.data.endDate,
+        reason: cleanReason,
         isActive: true,
+        createdBy: actor.id,
       })
       .returning({ id: approverDelegations.id });
-
-    // Jika delegasi berlaku hari ini, alihkan antrean waiting_lead yang masih menggantung
-    const todayIso = new Date().toISOString().slice(0, 10);
-    if (parsed.data.startDate <= todayIso && parsed.data.endDate >= todayIso) {
-      await tx
-        .update(requests)
-        .set({ currentLeadId: delegate.id, updatedAt: new Date() })
-        .where(
-          and(
-            eq(requests.currentLeadId, actor.id),
-            eq(requests.status, "waiting_lead"),
-          ),
-        );
-    }
 
     await logAudit(
       {
@@ -366,10 +521,13 @@ export async function createApproverDelegation(
         entityType: "approver_delegation",
         entityId: created?.id ?? null,
         afterData: {
+          delegatorEmployeeId: actor.id,
+          delegateEmployeeId: delegate.id,
           delegateId: delegate.id,
           delegateNik: delegate.nik,
           startDate: parsed.data.startDate,
           endDate: parsed.data.endDate,
+          reason: cleanReason,
         },
       },
       tx,
@@ -416,9 +574,10 @@ export async function revokeApproverDelegation(
       );
     }
 
+    const revokedAt = new Date();
     await tx
       .update(approverDelegations)
-      .set({ isActive: false })
+      .set({ isActive: false, revokedAt })
       .where(eq(approverDelegations.id, existing.id));
 
     await logAudit(
@@ -428,8 +587,8 @@ export async function revokeApproverDelegation(
         action: "APPROVER_DELEGATION_REVOKED",
         entityType: "approver_delegation",
         entityId: existing.id,
-        beforeData: { isActive: existing.isActive },
-        afterData: { isActive: false },
+        beforeData: { isActive: existing.isActive, revokedAt: null },
+        afterData: { isActive: false, revokedAt: revokedAt.toISOString() },
       },
       tx,
     );

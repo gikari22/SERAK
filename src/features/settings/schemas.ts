@@ -159,11 +159,19 @@ export const approvalRuleItemSchema = z
     warningAfterMinutes: z.coerce
       .number()
       .int("Durasi peringatan harus berupa menit bulat")
-      .min(15, "Durasi peringatan minimal 15 menit"),
+      .min(15, "Durasi peringatan minimal 15 menit")
+      .max(43_140, "Durasi peringatan maksimal 719 jam"),
     escalateAfterMinutes: z.coerce
       .number()
       .int("Durasi eskalasi harus berupa menit bulat")
-      .min(30, "Durasi eskalasi minimal 30 menit"),
+      .min(30, "Durasi eskalasi minimal 30 menit")
+      .max(43_200, "Durasi eskalasi maksimal 720 jam (30 hari)"),
+    escalationHours: z.coerce
+      .number()
+      .int("SLA eskalasi harus bilangan bulat jam")
+      .min(1, "SLA eskalasi minimal 1 jam")
+      .max(720, "SLA eskalasi maksimal 720 jam")
+      .optional(),
     isActive: z.boolean(),
   })
   .refine(

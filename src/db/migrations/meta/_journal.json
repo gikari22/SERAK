@@ -57,6 +57,13 @@
       "when": 1798870000000,
       "tag": "0007_add_maintenance_auto_ticket_and_saas",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798875000000,
+      "tag": "0008_add_announcements_sop_and_workflow_escalation",
+      "breakpoints": true
     }
   ]
 }

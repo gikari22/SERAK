@@ -40,6 +40,7 @@ export interface ApprovalRuleRecord {
   requestType: ApprovalRequestType;
   warningAfterMinutes: number;
   escalateAfterMinutes: number;
+  escalationHours: number;
   isActive: boolean;
 }
 

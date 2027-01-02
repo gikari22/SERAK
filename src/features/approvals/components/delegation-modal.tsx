@@ -12,6 +12,7 @@ import {
   Select,
   type ErrorSummaryItem,
 } from "@/shared/ui";
+import { toWibDateString } from "@/features/approvals/helpers";
 import type {
   ApproverDelegationRecord,
   DelegateCandidate,
@@ -26,6 +27,7 @@ export interface DelegationModalProps {
     delegateId: string;
     startDate: string;
     endDate: string;
+    reason?: string;
   }) => void;
   onRevokeDelegation: (delegationId: string) => void;
 }
@@ -38,9 +40,11 @@ export function DelegationModal({
   onCreateDelegation,
   onRevokeDelegation,
 }: DelegationModalProps) {
+  const todayWib = toWibDateString();
   const [delegateId, setDelegateId] = useState(candidates[0]?.id ?? "");
-  const [startDate, setStartDate] = useState("2026-12-26");
-  const [endDate, setEndDate] = useState("2026-12-30");
+  const [startDate, setStartDate] = useState(todayWib);
+  const [endDate, setEndDate] = useState(todayWib);
+  const [reason, setReason] = useState("");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [summaryErrors, setSummaryErrors] = useState<ErrorSummaryItem[]>([]);
 
@@ -74,8 +78,13 @@ export function DelegationModal({
       return;
     }
 
-    // TODO: connect to Server Action
-    onCreateDelegation({ delegateId, startDate, endDate });
+    onCreateDelegation({
+      delegateId,
+      startDate,
+      endDate,
+      reason: reason.trim() || undefined,
+    });
+    setReason("");
     setFieldErrors({});
     setSummaryErrors([]);
     onClose();
@@ -85,8 +94,8 @@ export function DelegationModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Delegasi Approver Sementara"
-      description="Pindahkan kewenangan persetujuan tahap 1 selama Atasan sedang cuti atau dinas luar."
+      title="Delegasi Approver Sementara (OOO)"
+      description="Pindahkan kewenangan persetujuan tahap 1 selama Atasan sedang cuti atau dinas luar. Seluruh aksi tercatat atas nama Anda di audit log."
       maxWidthClass="max-w-lg"
     >
       <div className="space-y-5">
@@ -112,10 +121,10 @@ export function DelegationModal({
                         size={16}
                         weight="regular"
                         aria-hidden="true"
-                        className="text-teal-700"
+                        className="shrink-0 text-teal-700"
                       />
                       <span>
-                        {del.delegateName} (
+                        {del.leadName} → {del.delegateName} (
                         <span className="font-mono tabular-nums">
                           {del.delegateNik}
                         </span>
@@ -126,17 +135,19 @@ export function DelegationModal({
                       {formatDateWib(del.startDate)} –{" "}
                       {formatDateWib(del.endDate)}
                     </p>
+                    {del.reason ? (
+                      <p className="mt-0.5 text-[11px] text-slate-700">
+                        Alasan: {del.reason}
+                      </p>
+                    ) : null}
                   </div>
                   <Button
                     size="sm"
                     variant="secondary"
                     type="button"
-                    onClick={() => {
-                      // TODO: connect to Server Action
-                      onRevokeDelegation(del.id);
-                    }}
+                    onClick={() => onRevokeDelegation(del.id)}
                   >
-                    Akhiri
+                    Nonaktifkan
                   </Button>
                 </li>
               ))}
@@ -158,6 +169,7 @@ export function DelegationModal({
           <FormField
             id="delegate-select"
             label="Approver Pengganti"
+            hint="Hanya karyawan aktif ber-role Lead, HR/GA, atau Admin."
             required
             error={fieldErrors.delegateId}
           >
@@ -170,7 +182,8 @@ export function DelegationModal({
             >
               {candidates.map((cand) => (
                 <option key={cand.id} value={cand.id}>
-                  {cand.fullName} ({cand.nik}) — {cand.departmentCode}
+                  {cand.fullName} ({cand.nik}) — {cand.departmentCode} ·{" "}
+                  {cand.roleLabel}
                 </option>
               ))}
             </Select>
@@ -209,6 +222,20 @@ export function DelegationModal({
               />
             </FormField>
           </div>
+
+          <FormField
+            id="delegate-reason"
+            label="Alasan Delegasi (Opsional)"
+            hint="Contoh: Cuti tahunan, dinas luar cabang, atau pelatihan."
+          >
+            <Input
+              id="delegate-reason"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Cuti tahunan / Dinas luar operasional"
+              maxLength={300}
+            />
+          </FormField>
 
           <div className="flex flex-wrap justify-end gap-2 pt-2">
             <Button type="button" variant="secondary" onClick={onClose}>

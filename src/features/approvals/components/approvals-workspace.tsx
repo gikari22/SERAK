@@ -11,6 +11,7 @@ import {
   ClockCounterClockwise,
   MagnifyingGlass,
   Paperclip,
+  Plus,
   UserSwitch,
   WarningCircle,
   X,
@@ -126,8 +127,9 @@ export function ApprovalsWorkspace({
       history: items.filter(
         (item) => item.status === "approved" || item.status === "rejected",
       ).length,
+      delegations: delegations.filter((d) => d.isActive).length,
     }),
-    [items],
+    [items, delegations],
   );
 
   const filteredItems = useMemo(() => {
@@ -240,6 +242,7 @@ export function ApprovalsWorkspace({
     delegateId: string;
     startDate: string;
     endDate: string;
+    reason?: string;
   }) {
     setErrorBanner(null);
     setFeedbackBanner(null);
@@ -271,7 +274,10 @@ export function ApprovalsWorkspace({
           : "-",
         startDate: payload.startDate,
         endDate: payload.endDate,
+        reason: payload.reason ?? null,
         isActive: true,
+        createdBy: actor.id,
+        revokedAt: null,
         createdAt: new Date().toISOString(),
       };
       setDelegations((prev) => [simulated, ...prev]);
@@ -294,9 +300,12 @@ export function ApprovalsWorkspace({
       result.message ?? "Delegasi approver sementara telah diakhiri.",
     );
     if (isDemoMode()) {
+      const nowIso = new Date().toISOString();
       setDelegations((prev) =>
         prev.map((d) =>
-          d.id === delegationId ? { ...d, isActive: false } : d,
+          d.id === delegationId
+            ? { ...d, isActive: false, revokedAt: nowIso }
+            : d,
         ),
       );
       return;
@@ -476,8 +485,135 @@ export function ApprovalsWorkspace({
             ({tabCounts.history})
           </span>
         </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "delegations"}
+          onClick={() => setTab("delegations")}
+          className={[
+            "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-semibold transition-colors",
+            tab === "delegations"
+              ? "border-teal-700 bg-teal-700 text-white"
+              : "border-slate-300 bg-white text-slate-800 hover:bg-teal-50",
+          ].join(" ")}
+        >
+          <UserSwitch size={18} weight="regular" aria-hidden="true" />
+          <span>Delegasi OOO</span>
+          <span className="font-mono text-xs tabular-nums opacity-85">
+            ({tabCounts.delegations})
+          </span>
+        </button>
       </div>
 
+      {tab === "delegations" ? (
+        <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+            <div>
+              <h2 className="font-heading text-base font-bold text-slate-900">
+                Delegasi Approval (Out of Office)
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Atur approver pengganti selama cuti/dinas luar. Semua keputusan
+                oleh delegate tercatat otomatis di audit log dengan jejak{" "}
+                <span className="font-mono">actedOnBehalfOf</span>.
+              </p>
+            </div>
+            <Button size="sm" onClick={() => setIsDelegationOpen(true)}>
+              <Plus size={16} weight="regular" aria-hidden="true" />
+              <span>Tambah Delegasi</span>
+            </Button>
+          </div>
+
+          {delegations.length === 0 ? (
+            <EmptyState
+              icon={<UserSwitch size={36} weight="regular" />}
+              title="Belum ada delegasi OOO"
+              description="Tambahkan delegasi bila Anda sedang cuti atau dinas luar agar antrean tim tetap berjalan."
+              action={
+                <Button size="sm" onClick={() => setIsDelegationOpen(true)}>
+                  <Plus size={16} weight="regular" aria-hidden="true" />
+                  <span>Atur Delegasi Baru</span>
+                </Button>
+              }
+            />
+          ) : (
+            <ul className="space-y-2.5">
+              {delegations.map((del) => {
+                const canRevoke =
+                  del.isActive &&
+                  (del.leadId === actor.id ||
+                    actor.role === "hr_ga" ||
+                    actor.role === "admin");
+                return (
+                  <li
+                    key={del.id}
+                    className={[
+                      "flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-[3px] p-3.5 text-sm",
+                      del.isActive
+                        ? "border-slate-200 border-l-teal-700 bg-teal-50/30"
+                        : "border-slate-200 border-l-slate-400 bg-slate-50",
+                    ].join(" ")}
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-900">
+                          {del.leadName}{" "}
+                          <span className="font-mono text-xs font-normal tabular-nums text-slate-600">
+                            ({del.leadNik})
+                          </span>
+                        </span>
+                        <span className="text-xs text-slate-500">→</span>
+                        <span className="font-semibold text-teal-800">
+                          {del.delegateName}{" "}
+                          <span className="font-mono text-xs font-normal tabular-nums text-slate-600">
+                            ({del.delegateNik})
+                          </span>
+                        </span>
+                        <span
+                          className={[
+                            "inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold",
+                            del.isActive
+                              ? "border-emerald-300 bg-emerald-100 text-emerald-800"
+                              : "border-slate-300 bg-slate-100 text-slate-600",
+                          ].join(" ")}
+                        >
+                          {del.isActive ? "Aktif" : "Nonaktif"}
+                        </span>
+                      </div>
+                      <p className="font-mono text-xs tabular-nums text-slate-600">
+                        Periode: {formatDateWib(del.startDate)} –{" "}
+                        {formatDateWib(del.endDate)} · {del.departmentName}
+                      </p>
+                      {del.reason ? (
+                        <p className="text-xs text-slate-700">
+                          Alasan: {del.reason}
+                        </p>
+                      ) : null}
+                      {del.revokedAt ? (
+                        <p className="font-mono text-[11px] tabular-nums text-slate-500">
+                          Dicabut pada {formatDateTimeWib(del.revokedAt)}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    {canRevoke ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => handleRevokeDelegation(del.id)}
+                      >
+                        Nonaktifkan
+                      </Button>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : (
+        <>
       {/* Filter Bar */}
       <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-3">
         <div className="relative">
@@ -590,12 +726,37 @@ export function ApprovalsWorkspace({
               <div className="space-y-1.5">
                 <div className="flex flex-wrap gap-1.5">
                   <StatusBadge domain="approval" status={item.status} />
-                  {item.escalatedFromLead ? (
-                    <StatusBadge domain="escalation" status="escalated" />
+                  {item.escalatedFromLead || item.escalatedAt ? (
+                    <StatusBadge
+                      domain="escalation"
+                      status="escalated"
+                      labelOverride="Tereskalasi (SLA Lewat)"
+                    />
+                  ) : item.isOverdueSla ? (
+                    <StatusBadge
+                      domain="escalation"
+                      status="escalated"
+                      labelOverride="SLA Lewat"
+                    />
                   ) : item.isNearDeadline ? (
                     <StatusBadge domain="escalation" status="warning" />
                   ) : null}
+                  {item.isDelegated ? (
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-teal-300 bg-teal-50 px-2 py-1 text-xs font-semibold leading-none text-teal-900">
+                      <UserSwitch
+                        size={13}
+                        weight="regular"
+                        aria-hidden="true"
+                      />
+                      <span>Via Delegasi</span>
+                    </span>
+                  ) : null}
                 </div>
+                {item.isDelegated && item.delegatedFromName ? (
+                  <p className="text-[11px] text-teal-800">
+                    Delegasi dari <strong>{item.delegatedFromName}</strong>
+                  </p>
+                ) : null}
                 {item.status === "waiting_lead" ? (
                   <p className="font-mono text-[11px] tabular-nums text-slate-600">
                     Batas Lead: {formatDateTimeWib(item.leadDeadlineAt)}
@@ -673,13 +834,37 @@ export function ApprovalsWorkspace({
                 <StatusBadge domain="approval" status={item.status} />
               </div>
 
-              {item.escalatedFromLead || item.isNearDeadline ? (
-                <div className="mt-2">
-                  {item.escalatedFromLead ? (
-                    <StatusBadge domain="escalation" status="escalated" />
-                  ) : (
+              {item.escalatedFromLead ||
+              item.escalatedAt ||
+              item.isOverdueSla ||
+              item.isNearDeadline ||
+              item.isDelegated ? (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {item.escalatedFromLead || item.escalatedAt ? (
+                    <StatusBadge
+                      domain="escalation"
+                      status="escalated"
+                      labelOverride="Tereskalasi (SLA Lewat)"
+                    />
+                  ) : item.isOverdueSla ? (
+                    <StatusBadge
+                      domain="escalation"
+                      status="escalated"
+                      labelOverride="SLA Lewat"
+                    />
+                  ) : item.isNearDeadline ? (
                     <StatusBadge domain="escalation" status="warning" />
-                  )}
+                  ) : null}
+                  {item.isDelegated ? (
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-teal-300 bg-teal-50 px-2 py-1 text-xs font-semibold leading-none text-teal-900">
+                      <UserSwitch
+                        size={13}
+                        weight="regular"
+                        aria-hidden="true"
+                      />
+                      <span>Via Delegasi</span>
+                    </span>
+                  ) : null}
                 </div>
               ) : null}
 
@@ -749,6 +934,8 @@ export function ApprovalsWorkspace({
           );
         }}
       />
+        </>
+      )}
 
       <RejectRequestModal
         open={Boolean(rejectTarget)}
@@ -786,10 +973,26 @@ export function ApprovalsWorkspace({
                 {detailTarget.requestNo}
               </span>
               <StatusBadge domain="approval" status={detailTarget.status} />
-              {detailTarget.escalatedFromLead ? (
-                <StatusBadge domain="escalation" status="escalated" />
+              {detailTarget.escalatedFromLead || detailTarget.escalatedAt ? (
+                <StatusBadge
+                  domain="escalation"
+                  status="escalated"
+                  labelOverride="Tereskalasi (SLA Lewat)"
+                />
+              ) : detailTarget.isOverdueSla ? (
+                <StatusBadge
+                  domain="escalation"
+                  status="escalated"
+                  labelOverride="SLA Lewat"
+                />
               ) : detailTarget.isNearDeadline ? (
                 <StatusBadge domain="escalation" status="warning" />
+              ) : null}
+              {detailTarget.isDelegated ? (
+                <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-teal-300 bg-teal-50 px-2 py-1 text-xs font-semibold leading-none text-teal-900">
+                  <UserSwitch size={13} weight="regular" aria-hidden="true" />
+                  <span>Via Delegasi</span>
+                </span>
               ) : null}
             </div>
           ) : null

@@ -1,4 +1,4 @@
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, isNull, lte } from "drizzle-orm";
 import { getDb, type DbOrTx } from "@/db";
 import {
   approvalRules,
@@ -29,6 +29,7 @@ import {
   type SubmitDraftHrRequestInput,
 } from "@/features/requests/schemas";
 import type { LeavePayload, RequestType } from "@/features/requests/types";
+import { toWibDateString } from "@/features/approvals/helpers";
 import { createNotification } from "@/shared/lib/notifications";
 
 const REQUEST_TYPE_TO_DOC_TYPE: Record<RequestType, DocType> = {
@@ -54,9 +55,9 @@ async function resolveApprovalRouting(
     };
   }
 
-  const todayIso = now.toISOString().slice(0, 10);
+  const todayIso = toWibDateString(now);
 
-  // Cek apakah atasan sedang mendelegasikan approval hari ini
+  // Cek apakah atasan sedang mendelegasikan approval hari ini (WIB)
   const [delegation] = await tx
     .select({ delegateId: approverDelegations.delegateId })
     .from(approverDelegations)
@@ -64,6 +65,7 @@ async function resolveApprovalRouting(
       and(
         eq(approverDelegations.leadId, managerId),
         eq(approverDelegations.isActive, true),
+        isNull(approverDelegations.revokedAt),
         lte(approverDelegations.startDate, todayIso),
         gte(approverDelegations.endDate, todayIso),
       ),

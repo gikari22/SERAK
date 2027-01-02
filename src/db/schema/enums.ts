@@ -99,3 +99,9 @@ export const subscriptionSeatStatusEnum = pgEnum("subscription_seat_status", [
   "active",
   "revoked",
 ]);
+
+export const announcementCategoryEnum = pgEnum("announcement_category", [
+  "pengumuman",
+  "memo",
+  "sop",
+]);

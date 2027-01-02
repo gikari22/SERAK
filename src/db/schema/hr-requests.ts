@@ -82,6 +82,11 @@ export const requests = pgTable(
     index("idx_requests_escalation_scan")
       .on(table.status, table.leadDeadlineAt)
       .where(sql`${table.status} = 'waiting_lead'`),
+    index("idx_requests_pending_escalation_sweep")
+      .on(table.status, table.leadDeadlineAt)
+      .where(
+        sql`${table.status} = 'waiting_lead' AND ${table.escalatedAt} IS NULL`,
+      ),
   ],
 );
 
@@ -101,18 +106,40 @@ export const requestApprovals = pgTable("request_approvals", {
     .defaultNow(),
 });
 
-export const approverDelegations = pgTable("approver_delegations", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  leadId: uuid("lead_id")
-    .notNull()
-    .references(() => employees.id, { onDelete: "restrict" }),
-  delegateId: uuid("delegate_id")
-    .notNull()
-    .references(() => employees.id, { onDelete: "restrict" }),
-  startDate: date("start_date").notNull(),
-  endDate: date("end_date").notNull(),
-  isActive: boolean("is_active").notNull().default(true),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
+export const approverDelegations = pgTable(
+  "approver_delegations",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    leadId: uuid("lead_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "restrict" }),
+    delegateId: uuid("delegate_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "restrict" }),
+    startDate: date("start_date").notNull(),
+    endDate: date("end_date").notNull(),
+    reason: text("reason"),
+    isActive: boolean("is_active").notNull().default(true),
+    createdBy: uuid("created_by").references(() => employees.id, {
+      onDelete: "restrict",
+    }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    index("idx_approver_delegations_active_dates").on(
+      table.leadId,
+      table.isActive,
+      table.startDate,
+      table.endDate,
+    ),
+    index("idx_approver_delegations_delegate_active").on(
+      table.delegateId,
+      table.isActive,
+      table.startDate,
+      table.endDate,
+    ),
+  ],
+);
