@@ -1,13 +1,18 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import {
   CheckCircle,
   ClipboardText,
+  CloudCheck,
+  EnvelopeSimple,
   MapPin,
   Package,
+  Prohibit,
   Warning,
 } from "@phosphor-icons/react/ssr";
+import { isDemoMode } from "@/shared/lib/demo";
 import { formatDateWib } from "@/shared/lib/format";
 import {
   Button,
@@ -20,6 +25,7 @@ import {
   Textarea,
 } from "@/shared/ui";
 import { changeEmployeeStatusAction } from "@/features/employees/actions";
+import { revokeEmployeeSubscriptionSeatsAction } from "@/features/subscriptions/actions";
 import type {
   ApproverOption,
   EmployeeActionState,
@@ -46,9 +52,23 @@ export function OffboardingModal({
   clearance: EmployeeOffboardingClearance;
   replacementCandidates: ApproverOption[];
 }) {
+  const router = useRouter();
   const [targetStatus, setTargetStatus] = useState<
     "frozen" | "resigned" | "terminated"
   >("frozen");
+  const [activeSeats, setActiveSeats] = useState(
+    clearance.activeSubscriptionSeats,
+  );
+  const [saasNotice, setSaasNotice] = useState<string | null>(null);
+  const [saasError, setSaasError] = useState<string | null>(null);
+  const [isRevokingSeats, startRevokingSeats] = useTransition();
+
+  useEffect(() => {
+    setActiveSeats(clearance.activeSubscriptionSeats);
+    setSaasNotice(null);
+    setSaasError(null);
+  }, [clearance.activeSubscriptionSeats, open]);
+
   const boundAction = changeEmployeeStatusAction.bind(null, employeeId);
 
   const [state, formAction, isPending] = useActionState(
@@ -61,6 +81,31 @@ export function OffboardingModal({
     },
     INITIAL_STATE,
   );
+
+  function handleRevokeAllSeats() {
+    setSaasNotice(null);
+    setSaasError(null);
+    startRevokingSeats(async () => {
+      const res = await revokeEmployeeSubscriptionSeatsAction(
+        employeeId,
+        "Dicabut 1-klik dari modal Offboarding Clearance",
+      );
+      if (!res.ok) {
+        setSaasError(res.error);
+        return;
+      }
+      setActiveSeats([]);
+      setSaasNotice(res.message);
+      if (!isDemoMode()) {
+        router.refresh();
+      }
+    });
+  }
+
+  const effectiveTotalClearance =
+    clearance.permanentAssets.length +
+    clearance.activeLoans.length +
+    activeSeats.length;
 
   const requiresReassign =
     workload.pendingLeadApprovalsCount > 0 ||
@@ -102,6 +147,10 @@ export function OffboardingModal({
               <strong className="font-mono">
                 {clearance.permanentAssets.length}
               </strong>
+            </li>
+            <li>
+              Lisensi & akun SaaS aktif:{" "}
+              <strong className="font-mono">{activeSeats.length}</strong>
             </li>
             <li>
               Pengajuan pribadi aktif:{" "}
@@ -147,20 +196,44 @@ export function OffboardingModal({
           </Select>
         </FormField>
 
-        {/* Clearance Checklist Aset (tampil saat Resigned / Terminated) */}
+        {/* Clearance Checklist Aset & SaaS (tampil saat Resigned / Terminated) */}
         {isExit ? (
           <div className="space-y-3 rounded-lg border border-slate-300 bg-slate-50 p-4 text-sm">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 font-semibold text-slate-900">
                 <ClipboardText size={18} weight="regular" aria-hidden="true" />
-                <span>Clearance Checklist Aset</span>
+                <span>Clearance Checklist Aset & Lisensi SaaS</span>
               </div>
               <span className="font-mono text-xs font-semibold tabular-nums text-slate-700">
-                {clearance.totalClearanceItems} item
+                {effectiveTotalClearance} item
               </span>
             </div>
 
-            {clearance.totalClearanceItems === 0 ? (
+            {saasNotice ? (
+              <div
+                role="status"
+                className="flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900"
+              >
+                <CheckCircle
+                  size={16}
+                  weight="regular"
+                  aria-hidden="true"
+                  className="shrink-0 text-emerald-700"
+                />
+                <span>{saasNotice}</span>
+              </div>
+            ) : null}
+
+            {saasError ? (
+              <div
+                role="alert"
+                className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-900"
+              >
+                {saasError}
+              </div>
+            ) : null}
+
+            {effectiveTotalClearance === 0 ? (
               <div className="flex items-center gap-2 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">
                 <CheckCircle
                   size={16}
@@ -169,8 +242,8 @@ export function OffboardingModal({
                   className="shrink-0 text-emerald-700"
                 />
                 <span>
-                  Tidak ada tanggungan inventaris permanen maupun pinjaman aset
-                  aktif.
+                  Tidak ada tanggungan inventaris permanen, pinjaman aset,
+                  maupun lisensi SaaS aktif.
                 </span>
               </div>
             ) : (
@@ -257,6 +330,80 @@ export function OffboardingModal({
                         </li>
                       ))}
                     </ul>
+                  </div>
+                ) : null}
+
+                {activeSeats.length > 0 ? (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="label-micro text-teal-800">
+                        Lisensi & Akun SaaS Aktif ({activeSeats.length})
+                      </p>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="danger"
+                        isLoading={isRevokingSeats}
+                        loadingText="Mencabut..."
+                        onClick={handleRevokeAllSeats}
+                      >
+                        <Prohibit
+                          size={15}
+                          weight="regular"
+                          aria-hidden="true"
+                        />
+                        <span>Cabut Semua Seat SaaS</span>
+                      </Button>
+                    </div>
+                    <ul className="space-y-1.5">
+                      {activeSeats.map((seat) => (
+                        <li
+                          key={seat.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-3 py-2 text-xs"
+                        >
+                          <div>
+                            <p className="font-semibold text-slate-900">
+                              <CloudCheck
+                                size={13}
+                                weight="regular"
+                                aria-hidden="true"
+                                className="mr-1 inline text-teal-700"
+                              />
+                              {seat.subscriptionName}{" "}
+                              <span className="font-normal text-slate-500">
+                                ({seat.vendor})
+                              </span>
+                            </p>
+                            <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-slate-600">
+                              <EnvelopeSimple
+                                size={12}
+                                weight="regular"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {seat.accountEmail ?? "Akun terhubung ke NIK"}
+                              </span>
+                            </p>
+                          </div>
+                          <span className="rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-900">
+                            Aktif
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border border-teal-300 bg-teal-50 px-3 py-2 text-sm font-medium text-teal-950">
+                      <input
+                        type="checkbox"
+                        name="revokeActiveSubscriptionSeats"
+                        defaultChecked
+                        className="h-5 w-5 accent-teal-700"
+                      />
+                      <span>
+                        Cabut otomatis semua seat SaaS aktif saat proses
+                        offboarding
+                      </span>
+                    </label>
                   </div>
                 ) : null}
               </div>

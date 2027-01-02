@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { ForbiddenError } from "@/shared/lib/errors";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
+import { listActiveDepartments } from "@/features/employees/queries";
 import { getAdminSettingsBundle } from "@/features/settings/queries";
 import { ApprovalRulesForm } from "@/features/settings/components/approval-rules-form";
 import { AssetPolicyForm } from "@/features/settings/components/asset-policy-form";
@@ -27,7 +28,10 @@ export default async function AdminSettingsPage() {
     redirect("/dashboard");
   }
 
-  const bundle = await getAdminSettingsBundle();
+  const [bundle, departments] = await Promise.all([
+    getAdminSettingsBundle(),
+    listActiveDepartments(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -43,7 +47,10 @@ export default async function AdminSettingsPage() {
 
       <HrPolicyForm initialPolicy={bundle.hrCompensationPolicy} />
       <AssetPolicyForm initialPolicy={bundle.assetLoanPolicy} />
-      <CategoryOverrideManager categories={bundle.assetCategories} />
+      <CategoryOverrideManager
+        categories={bundle.assetCategories}
+        departments={departments}
+      />
       <ApprovalRulesForm rules={bundle.approvalRules} />
       <TicketSlaForm initialSla={bundle.ticketSlaHours} />
     </div>

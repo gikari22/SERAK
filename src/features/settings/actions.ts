@@ -84,12 +84,16 @@ export async function saveAssetCategoryOverrideAction(
   try {
     const actor = await requireActiveEmployee({ roles: ["admin"] });
     const rawId = String(formData.get("id") ?? "").trim();
+    const rawMaintDept = formData.get("maintenanceDepartmentId");
     const rawPayload = {
       id: rawId || undefined,
       name: String(formData.get("name") ?? ""),
       dailyFineOverride: formData.get("dailyFineOverride"),
       maxLoanDaysOverride: formData.get("maxLoanDaysOverride"),
       gracePeriodDaysOverride: formData.get("gracePeriodDaysOverride"),
+      ...(rawMaintDept !== null
+        ? { maintenanceDepartmentId: String(rawMaintDept) }
+        : {}),
     };
 
     if (isDemoMode()) {
@@ -105,6 +109,7 @@ export async function saveAssetCategoryOverrideAction(
 
     await upsertAssetCategoryOverride(actor, rawPayload);
     revalidatePath("/admin/settings");
+    revalidatePath("/assets");
     return {
       success: rawId
         ? "Override kategori aset berhasil diperbarui."

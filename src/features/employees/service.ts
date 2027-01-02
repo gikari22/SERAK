@@ -31,6 +31,7 @@ import {
   listActiveDepartments,
   listEmployees,
 } from "@/features/employees/queries";
+import { revokeEmployeeSubscriptionSeatsInTx } from "@/features/subscriptions/service";
 import {
   createEmployeeSchema,
   csvDepartmentRowSchema,
@@ -625,6 +626,17 @@ export async function changeEmployeeLifecycleStatus(
       }
     }
 
+    let revokedSubscriptionSeatCount = 0;
+    if (isExit && data.revokeActiveSubscriptionSeats) {
+      const revokedRes = await revokeEmployeeSubscriptionSeatsInTx(
+        tx,
+        actor,
+        employeeId,
+        `Dicabut otomatis saat offboarding karyawan (${data.targetStatus})`,
+      );
+      revokedSubscriptionSeatCount = revokedRes.revokedCount;
+    }
+
     await tx
       .update(employees)
       .set({
@@ -679,6 +691,9 @@ export async function changeEmployeeLifecycleStatus(
           pullPermanentInventoryToWarehouse:
             isExit && data.pullPermanentInventoryToWarehouse,
           pulledInventoryAssetCodes,
+          revokeActiveSubscriptionSeats:
+            isExit && data.revokeActiveSubscriptionSeats,
+          revokedSubscriptionSeatCount,
           sessionsRevoked: revokedCount,
         },
       },

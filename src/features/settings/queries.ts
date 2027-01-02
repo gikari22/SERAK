@@ -1,6 +1,11 @@
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { approvalRules, assetCategories, systemSettings } from "@/db/schema";
+import {
+  approvalRules,
+  assetCategories,
+  departments,
+  systemSettings,
+} from "@/db/schema";
 import {
   DEFAULT_APPROVAL_RULES,
   DEFAULT_ASSET_LOAN_POLICY,
@@ -74,13 +79,27 @@ export async function listAssetCategories(): Promise<AssetCategoryRecord[]> {
       dailyFineOverride: assetCategories.dailyFineOverride,
       maxLoanDaysOverride: assetCategories.maxLoanDaysOverride,
       gracePeriodDaysOverride: assetCategories.gracePeriodDaysOverride,
+      maintenanceDepartmentId: assetCategories.maintenanceDepartmentId,
+      maintenanceDepartmentCode: departments.code,
+      maintenanceDepartmentName: departments.name,
       updatedAt: assetCategories.updatedAt,
     })
     .from(assetCategories)
+    .leftJoin(
+      departments,
+      eq(assetCategories.maintenanceDepartmentId, departments.id),
+    )
     .orderBy(asc(assetCategories.name));
 
   return rows.map((row) => ({
-    ...row,
+    id: row.id,
+    name: row.name,
+    dailyFineOverride: row.dailyFineOverride,
+    maxLoanDaysOverride: row.maxLoanDaysOverride,
+    gracePeriodDaysOverride: row.gracePeriodDaysOverride,
+    maintenanceDepartmentId: row.maintenanceDepartmentId ?? null,
+    maintenanceDepartmentCode: row.maintenanceDepartmentCode ?? null,
+    maintenanceDepartmentName: row.maintenanceDepartmentName ?? null,
     updatedAt: row.updatedAt.toISOString(),
   }));
 }

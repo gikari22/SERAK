@@ -5,24 +5,31 @@ import {
   assignInventoryAssetSchema,
   borrowAssetSchema,
   createAssetSchema,
+  reportAssetMaintenanceSchema,
   returnAssetSchema,
   updateAssetSchema,
 } from "@/features/assets/schemas";
 import {
   assertAssetBorrowable,
+  assertCanReportAssetMaintenance,
   assignInventoryAsset,
   borrowAsset,
   createAsset,
+  reportAssetMaintenance,
+  resolveMaintenanceDepartmentId,
   returnAsset,
   updateAsset,
 } from "@/features/assets/service";
+import type { MaintenanceTicketOutcome } from "@/features/assets/types";
 import { resolveEffectiveAssetLoanPolicy } from "@/features/settings/service";
 import { DEFAULT_ASSET_LOAN_POLICY } from "@/shared/constants/defaults";
 import {
   DEMO_ASSET_CATEGORIES,
   DEMO_ASSET_LOANS,
   DEMO_ASSETS,
+  DEMO_DEPARTMENTS,
   DEMO_SIMULATED_ACTION_MESSAGE,
+  DEMO_TICKETS,
   isDemoMode,
 } from "@/shared/lib/demo";
 import { ForbiddenError, ValidationError } from "@/shared/lib/errors";
@@ -32,8 +39,82 @@ import {
 } from "@/shared/lib/rbac";
 
 export type AssetActionResult =
-  | { ok: true; message: string }
+  | {
+      ok: true;
+      message: string;
+      maintenanceTicket?: MaintenanceTicketOutcome | null;
+    }
   | { ok: false; error: string };
+
+function formatMaintenanceSuffix(
+  outcome: MaintenanceTicketOutcome | null | undefined,
+): string {
+  if (!outcome) {
+    return "";
+  }
+  if (outcome.status === "created" && outcome.ticketNo) {
+    return ` Tiket perbaikan ${outcome.ticketNo} otomatis dikirim ke divisi ${outcome.targetDepartmentName ?? "Maintenance"}.`;
+  }
+  if (outcome.status === "reused" && outcome.existingTicketNumber) {
+    return ` Sudah ada tiket aktif ${outcome.existingTicketNumber} untuk aset ini (tidak diduplikasi).`;
+  }
+  if (outcome.status === "unconfigured") {
+    return " Divisi maintenance belum dikonfigurasi pada aset maupun kategorinya, sehingga tiket otomatis tidak dibuat.";
+  }
+  return "";
+}
+
+function simulateDemoMaintenanceTicket(assetId: string): MaintenanceTicketOutcome {
+  const activeDemoTicket = DEMO_TICKETS.find(
+    (t) =>
+      t.linkedAssetId === assetId &&
+      (t.status === "open" ||
+        t.status === "in_progress" ||
+        t.status === "waiting"),
+  );
+  if (activeDemoTicket) {
+    return {
+      status: "reused",
+      ticketId: activeDemoTicket.id,
+      ticketNo: activeDemoTicket.ticketNo,
+      existingTicketNumber: activeDemoTicket.ticketNo,
+      reused: true,
+      targetDepartmentId: activeDemoTicket.targetDepartmentId,
+      targetDepartmentName: activeDemoTicket.targetDepartmentName,
+    };
+  }
+
+  const asset = DEMO_ASSETS.find((a) => a.id === assetId);
+  const category = asset
+    ? DEMO_ASSET_CATEGORIES.find((c) => c.id === asset.categoryId)
+    : null;
+  const targetDeptId = asset
+    ? resolveMaintenanceDepartmentId(asset, category)
+    : null;
+  if (!targetDeptId) {
+    return {
+      status: "unconfigured",
+      ticketId: null,
+      ticketNo: null,
+      existingTicketNumber: null,
+      reused: false,
+      targetDepartmentId: null,
+      targetDepartmentName: null,
+    };
+  }
+
+  const targetDept = DEMO_DEPARTMENTS.find((d) => d.id === targetDeptId);
+  const simulatedNo = `TKT/${new Date().getFullYear()}/${String(DEMO_TICKETS.length + 1).padStart(4, "0")}`;
+  return {
+    status: "created",
+    ticketId: "00000000-0000-4000-8000-000000009908",
+    ticketNo: simulatedNo,
+    existingTicketNumber: null,
+    reused: false,
+    targetDepartmentId: targetDeptId,
+    targetDepartmentName: targetDept?.name ?? null,
+  };
+}
 
 function toErrorResult(err: unknown): AssetActionResult {
   if (err instanceof ValidationError || err instanceof ForbiddenError) {
@@ -110,10 +191,12 @@ export async function updateAssetAction(
 
     const updated = await updateAsset(actor, input);
     revalidatePath("/assets");
+    revalidatePath("/tickets");
     revalidatePath("/hr/employees");
     return {
       ok: true,
-      message: `Data aset ${updated.code} berhasil diperbarui.`,
+      message: `Data aset ${updated.code} berhasil diperbarui.${formatMaintenanceSuffix(updated.maintenanceTicket)}`,
+      maintenanceTicket: updated.maintenanceTicket,
     };
   } catch (err) {
     return toErrorResult(err);
@@ -234,10 +317,52 @@ export async function returnAssetAction(
 
     const loan = await returnAsset(actor, input);
     revalidatePath("/assets");
+    revalidatePath("/tickets");
     revalidatePath("/dashboard");
     return {
       ok: true,
-      message: `Pengembalian ${loan.loanNo} berhasil dikonfirmasi.`,
+      message: `Pengembalian ${loan.loanNo} berhasil dikonfirmasi.${formatMaintenanceSuffix(loan.maintenanceTicket)}`,
+      maintenanceTicket: loan.maintenanceTicket,
+    };
+  } catch (err) {
+    return toErrorResult(err);
+  }
+}
+
+export async function reportAssetMaintenanceAction(
+  input: unknown,
+): Promise<AssetActionResult> {
+  try {
+    const actor = await requireActiveEmployee();
+    if (isDemoMode()) {
+      const parsed = reportAssetMaintenanceSchema.safeParse(input);
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues[0]?.message ??
+            "Laporan kerusakan aset tidak valid",
+        );
+      }
+      const asset = DEMO_ASSETS.find((item) => item.id === parsed.data.assetId);
+      if (!asset) {
+        throw new ValidationError("Aset tidak ditemukan");
+      }
+      assertCanReportAssetMaintenance(actor, asset);
+      const outcome = simulateDemoMaintenanceTicket(asset.id);
+      return {
+        ok: true,
+        message: `${DEMO_SIMULATED_ACTION_MESSAGE}${formatMaintenanceSuffix(outcome)}`,
+        maintenanceTicket: outcome,
+      };
+    }
+
+    const result = await reportAssetMaintenance(actor, input);
+    revalidatePath("/assets");
+    revalidatePath("/tickets");
+    revalidatePath("/dashboard");
+    return {
+      ok: true,
+      message: `Laporan kerusakan aset ${result.asset.code} dicatat.${formatMaintenanceSuffix(result.maintenanceTicket)}`,
+      maintenanceTicket: result.maintenanceTicket,
     };
   } catch (err) {
     return toErrorResult(err);

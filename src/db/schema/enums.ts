@@ -83,3 +83,19 @@ export const chatterEntityTypeEnum = pgEnum("chatter_entity_type", [
   "ticket",
   "employee",
 ]);
+
+export const subscriptionBillingCycleEnum = pgEnum(
+  "subscription_billing_cycle",
+  ["monthly", "quarterly", "yearly"],
+);
+
+export const subscriptionStatusEnum = pgEnum("subscription_status", [
+  "active",
+  "paused",
+  "cancelled",
+]);
+
+export const subscriptionSeatStatusEnum = pgEnum("subscription_seat_status", [
+  "active",
+  "revoked",
+]);

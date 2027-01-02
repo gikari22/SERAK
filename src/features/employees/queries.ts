@@ -9,6 +9,8 @@ import {
   employees,
   employmentHistories,
   requests,
+  softwareSubscriptions,
+  subscriptionSeats,
   tickets,
 } from "@/db/schema";
 import {
@@ -139,7 +141,7 @@ export async function getEmployeeOffboardingClearance(
   }
   const db = getDb();
 
-  const [permanentRows, activeLoanRows] = await Promise.all([
+  const [permanentRows, activeLoanRows, activeSeatRows] = await Promise.all([
     db
       .select({
         id: assets.id,
@@ -179,6 +181,28 @@ export async function getEmployeeOffboardingClearance(
         ),
       )
       .orderBy(asc(assetLoans.dateDue)),
+    db
+      .select({
+        id: subscriptionSeats.id,
+        subscriptionId: softwareSubscriptions.id,
+        subscriptionName: softwareSubscriptions.name,
+        vendor: softwareSubscriptions.vendor,
+        category: softwareSubscriptions.category,
+        accountEmail: subscriptionSeats.accountEmail,
+        assignedAt: subscriptionSeats.assignedAt,
+      })
+      .from(subscriptionSeats)
+      .innerJoin(
+        softwareSubscriptions,
+        eq(subscriptionSeats.subscriptionId, softwareSubscriptions.id),
+      )
+      .where(
+        and(
+          eq(subscriptionSeats.employeeId, employeeId),
+          eq(subscriptionSeats.status, "active"),
+        ),
+      )
+      .orderBy(asc(softwareSubscriptions.name)),
   ]);
 
   const permanentAssets = permanentRows.map((row) => ({
@@ -202,11 +226,25 @@ export async function getEmployeeOffboardingClearance(
     status: row.status === "terlambat" ? ("terlambat" as const) : ("dipinjam" as const),
   }));
 
+  const activeSubscriptionSeats = activeSeatRows.map((row) => ({
+    id: row.id,
+    subscriptionId: row.subscriptionId,
+    subscriptionName: row.subscriptionName,
+    vendor: row.vendor,
+    category: row.category,
+    accountEmail: row.accountEmail ?? null,
+    assignedAt: row.assignedAt.toISOString(),
+  }));
+
   return {
     employeeId,
     permanentAssets,
     activeLoans,
-    totalClearanceItems: permanentAssets.length + activeLoans.length,
+    activeSubscriptionSeats,
+    totalClearanceItems:
+      permanentAssets.length +
+      activeLoans.length +
+      activeSubscriptionSeats.length,
   };
 }
 
@@ -221,6 +259,7 @@ export async function getOffboardingWorkloadSummary(
   const [
     [activeLoans],
     [permanentAssets],
+    [activeSeats],
     [pendingOwn],
     [pendingLead],
     [subordinates],
@@ -242,6 +281,15 @@ export async function getOffboardingWorkloadSummary(
         and(
           eq(assets.allocationMode, "inventaris"),
           eq(assets.assignedEmployeeId, employeeId),
+        ),
+      ),
+    db
+      .select({ total: count() })
+      .from(subscriptionSeats)
+      .where(
+        and(
+          eq(subscriptionSeats.employeeId, employeeId),
+          eq(subscriptionSeats.status, "active"),
         ),
       ),
     db
@@ -285,6 +333,7 @@ export async function getOffboardingWorkloadSummary(
   return {
     activeAssetLoansCount: Number(activeLoans?.total ?? 0),
     permanentInventoryAssetsCount: Number(permanentAssets?.total ?? 0),
+    activeSubscriptionSeatsCount: Number(activeSeats?.total ?? 0),
     pendingOwnRequestsCount: Number(pendingOwn?.total ?? 0),
     pendingLeadApprovalsCount: Number(pendingLead?.total ?? 0),
     directSubordinatesCount: Number(subordinates?.total ?? 0),

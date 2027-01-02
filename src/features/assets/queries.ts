@@ -24,6 +24,7 @@ export async function listAssetCategories(): Promise<AssetCategoryRecord[]> {
     return getDemoAssetCategories();
   }
   const db = getDb();
+  const maintenanceDept = alias(departments, "category_maintenance_dept");
   const rows = await db
     .select({
       id: assetCategories.id,
@@ -31,8 +32,15 @@ export async function listAssetCategories(): Promise<AssetCategoryRecord[]> {
       dailyFineOverride: assetCategories.dailyFineOverride,
       maxLoanDaysOverride: assetCategories.maxLoanDaysOverride,
       gracePeriodDaysOverride: assetCategories.gracePeriodDaysOverride,
+      maintenanceDepartmentId: assetCategories.maintenanceDepartmentId,
+      maintenanceDepartmentCode: maintenanceDept.code,
+      maintenanceDepartmentName: maintenanceDept.name,
     })
     .from(assetCategories)
+    .leftJoin(
+      maintenanceDept,
+      eq(assetCategories.maintenanceDepartmentId, maintenanceDept.id),
+    )
     .orderBy(asc(assetCategories.name));
 
   return rows.map((row) => ({
@@ -41,6 +49,9 @@ export async function listAssetCategories(): Promise<AssetCategoryRecord[]> {
     dailyFineOverride: toNumberOrNull(row.dailyFineOverride),
     maxLoanDaysOverride: row.maxLoanDaysOverride,
     gracePeriodDaysOverride: row.gracePeriodDaysOverride,
+    maintenanceDepartmentId: row.maintenanceDepartmentId ?? null,
+    maintenanceDepartmentCode: row.maintenanceDepartmentCode ?? null,
+    maintenanceDepartmentName: row.maintenanceDepartmentName ?? null,
   }));
 }
 
@@ -50,6 +61,7 @@ export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
   }
   const db = getDb();
   const assignedEmployee = alias(employees, "assigned_employee");
+  const maintenanceDept = alias(departments, "asset_maintenance_dept");
 
   const [rows, activeLoans, activeLeads] = await Promise.all([
     db
@@ -65,6 +77,9 @@ export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
         ownerDepartmentId: assets.ownerDepartmentId,
         ownerDepartmentCode: departments.code,
         ownerDepartmentName: departments.name,
+        maintenanceDepartmentId: assets.maintenanceDepartmentId,
+        maintenanceDepartmentCode: maintenanceDept.code,
+        maintenanceDepartmentName: maintenanceDept.name,
         location: assets.location,
         assignedAt: assets.assignedAt,
         status: assets.status,
@@ -79,6 +94,10 @@ export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
         eq(assets.assignedEmployeeId, assignedEmployee.id),
       )
       .leftJoin(departments, eq(assets.ownerDepartmentId, departments.id))
+      .leftJoin(
+        maintenanceDept,
+        eq(assets.maintenanceDepartmentId, maintenanceDept.id),
+      )
       .orderBy(asc(assets.code)),
     db
       .select({
@@ -125,6 +144,9 @@ export async function listAssetCatalog(): Promise<AssetCatalogItem[]> {
       row.ownerDepartmentId && !row.assignedEmployeeId
         ? (leadNameByDepartmentId.get(row.ownerDepartmentId) ?? null)
         : null,
+    maintenanceDepartmentId: row.maintenanceDepartmentId ?? null,
+    maintenanceDepartmentCode: row.maintenanceDepartmentCode ?? null,
+    maintenanceDepartmentName: row.maintenanceDepartmentName ?? null,
     location: row.location ?? null,
     assignedAt: row.assignedAt ? row.assignedAt.toISOString() : null,
     status: row.status,

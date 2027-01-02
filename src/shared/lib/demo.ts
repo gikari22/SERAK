@@ -57,6 +57,21 @@ import type {
   ApprovalRuleRecord,
   AssetCategoryRecord as SettingsAssetCategoryRecord,
 } from "@/features/settings/types";
+import {
+  getSubscriptionRenewalStatus,
+  normalizeMonthlyCostIdr,
+  toWibIsoDate,
+} from "@/features/subscriptions/helpers";
+import type {
+  DepartmentTeamSeatItem,
+  MySubscriptionSeatItem,
+  SoftwareSubscriptionRecord,
+  SubscriptionBillingCycle,
+  SubscriptionSeatRecord,
+  SubscriptionSeatStatus,
+  SubscriptionStatus,
+  SubscriptionsWorkspaceBundle,
+} from "@/features/subscriptions/types";
 import type {
   TicketAssigneeOption,
   TicketDepartmentOption,
@@ -652,6 +667,9 @@ export const DEMO_ASSET_CATEGORIES: readonly AssetCategoryRecord[] = [
     dailyFineOverride: null,
     maxLoanDaysOverride: 5,
     gracePeriodDaysOverride: 1,
+    maintenanceDepartmentId: DEPT_HRGA_ID,
+    maintenanceDepartmentCode: "HRGA",
+    maintenanceDepartmentName: "Human Resources & General Affairs",
   },
   {
     id: CAT_WH_ID,
@@ -659,6 +677,9 @@ export const DEMO_ASSET_CATEGORIES: readonly AssetCategoryRecord[] = [
     dailyFineOverride: null,
     maxLoanDaysOverride: null,
     gracePeriodDaysOverride: null,
+    maintenanceDepartmentId: DEPT_HRGA_ID,
+    maintenanceDepartmentCode: "HRGA",
+    maintenanceDepartmentName: "Human Resources & General Affairs",
   },
   {
     id: CAT_IT_ID,
@@ -666,6 +687,9 @@ export const DEMO_ASSET_CATEGORIES: readonly AssetCategoryRecord[] = [
     dailyFineOverride: 25000,
     maxLoanDaysOverride: 7,
     gracePeriodDaysOverride: 0,
+    maintenanceDepartmentId: DEPT_IT_ID,
+    maintenanceDepartmentCode: "IT",
+    maintenanceDepartmentName: "Information Technology",
   },
 ];
 
@@ -847,6 +871,9 @@ export const DEMO_ASSETS: readonly AssetCatalogItem[] = [
     ownerDepartmentCode: null,
     ownerDepartmentName: null,
     departmentLeadName: null,
+    maintenanceDepartmentId: DEPT_IT_ID,
+    maintenanceDepartmentCode: "IT",
+    maintenanceDepartmentName: "Information Technology",
     location: "Bengkel Maintenance GA",
     assignedAt: null,
     status: "rusak",
@@ -2937,6 +2964,14 @@ export const DEMO_TICKETS: readonly DemoTicketFixture[] = [
     assigneeId: EMP_ADM001_ID,
     assigneeNik: "ADM001",
     assigneeName: "Admin Sistem SERAK",
+    linkedAssetId: AST_007_ID,
+    linkedAsset: {
+      id: AST_007_ID,
+      assetCode: "AST-WH-004",
+      name: "Label Printer Thermal Gudang B",
+      status: "rusak",
+      location: "Bengkel Maintenance GA",
+    },
     category: "Jaringan & Perangkat IT",
     priority: "medium",
     status: "in_progress",
@@ -3454,6 +3489,9 @@ export function getDemoSettingsAssetCategories(): SettingsAssetCategoryRecord[] 
           : null,
       maxLoanDaysOverride: cat.maxLoanDaysOverride,
       gracePeriodDaysOverride: cat.gracePeriodDaysOverride,
+      maintenanceDepartmentId: cat.maintenanceDepartmentId ?? null,
+      maintenanceDepartmentCode: cat.maintenanceDepartmentCode ?? null,
+      maintenanceDepartmentName: cat.maintenanceDepartmentName ?? null,
       updatedAt: "2026-12-20T08:00:00.000Z",
     }));
 }
@@ -3931,11 +3969,34 @@ export function getDemoEmployeeOffboardingClearance(
           : ("dipinjam" as const),
     }));
 
+  const activeSubscriptionSeats = DEMO_SUBSCRIPTION_SEATS.filter(
+    (seat) => seat.employeeId === employeeId && seat.status === "active",
+  )
+    .map((seat) => {
+      const sub = DEMO_SOFTWARE_SUBSCRIPTIONS.find(
+        (s) => s.id === seat.subscriptionId,
+      );
+      return {
+        id: seat.id,
+        subscriptionId: seat.subscriptionId,
+        subscriptionName: sub?.name ?? "Langganan SaaS",
+        vendor: sub?.vendor ?? "-",
+        category: sub?.category ?? "-",
+        accountEmail: seat.accountEmail,
+        assignedAt: seat.assignedAt,
+      };
+    })
+    .sort((a, b) => a.subscriptionName.localeCompare(b.subscriptionName));
+
   return {
     employeeId,
     permanentAssets,
     activeLoans,
-    totalClearanceItems: permanentAssets.length + activeLoans.length,
+    activeSubscriptionSeats,
+    totalClearanceItems:
+      permanentAssets.length +
+      activeLoans.length +
+      activeSubscriptionSeats.length,
   };
 }
 
@@ -3952,6 +4013,10 @@ export function getDemoOffboardingWorkload(
     (asset) =>
       asset.allocationMode === "inventaris" &&
       asset.assignedEmployeeId === employeeId,
+  ).length;
+
+  const activeSubscriptionSeatsCount = DEMO_SUBSCRIPTION_SEATS.filter(
+    (seat) => seat.employeeId === employeeId && seat.status === "active",
   ).length;
 
   const pendingOwnRequestsCount = DEMO_HR_REQUESTS.filter(
@@ -3981,6 +4046,7 @@ export function getDemoOffboardingWorkload(
   return {
     activeAssetLoansCount,
     permanentInventoryAssetsCount,
+    activeSubscriptionSeatsCount,
     pendingOwnRequestsCount,
     pendingLeadApprovalsCount,
     directSubordinatesCount,
@@ -4804,4 +4870,463 @@ export function getDemoRecordAuditLogs(
   }
 
   return items;
+}
+
+
+// ============================================================================
+// 9. LANGGANAN & LISENSI DIGITAL SAAS (v1.5)
+// ============================================================================
+
+function addDaysToWibDate(days: number, baseDate: Date = new Date()): string {
+  const shifted = new Date(baseDate.getTime() + days * 86_400_000);
+  return toWibIsoDate(shifted);
+}
+
+const SUB_GWS_ID = "95000000-0000-4000-8000-000000000001";
+const SUB_FIGMA_ID = "95000000-0000-4000-8000-000000000002";
+const SUB_GITHUB_ID = "95000000-0000-4000-8000-000000000003";
+const SUB_SLACK_ID = "95000000-0000-4000-8000-000000000004";
+
+export interface DemoSoftwareSubscriptionFixture {
+  id: string;
+  name: string;
+  vendor: string;
+  category: string;
+  billingCycle: SubscriptionBillingCycle;
+  costPerCycle: number;
+  currency: string;
+  totalSeats: number;
+  renewalOffsetDays: number;
+  ownerDepartmentId: string;
+  picEmployeeId: string | null;
+  status: SubscriptionStatus;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DemoSubscriptionSeatFixture {
+  id: string;
+  subscriptionId: string;
+  employeeId: string;
+  accountEmail: string | null;
+  status: SubscriptionSeatStatus;
+  assignedAt: string;
+  revokedAt: string | null;
+  revokedById: string | null;
+  notes: string | null;
+}
+
+export const DEMO_SOFTWARE_SUBSCRIPTIONS: readonly DemoSoftwareSubscriptionFixture[] =
+  [
+    {
+      id: SUB_GWS_ID,
+      name: "Google Workspace Business Standard",
+      vendor: "Google Cloud",
+      category: "Produktivitas & Email",
+      billingCycle: "monthly",
+      costPerCycle: 2_775_000,
+      currency: "IDR",
+      totalSeats: 15,
+      renewalOffsetDays: 4, // Jatuh tempo H-4 agar badge reminder H-7 langsung terlihat
+      ownerDepartmentId: DEPT_IT_ID,
+      picEmployeeId: EMP_ADM001_ID,
+      status: "active",
+      notes: "Email korporat, Drive 2 TB/pengguna, dan Meet operasional.",
+      createdAt: "2025-01-15T02:00:00.000Z",
+      updatedAt: "2026-12-20T04:00:00.000Z",
+    },
+    {
+      id: SUB_FIGMA_ID,
+      name: "Figma Organization",
+      vendor: "Figma Inc.",
+      category: "Desain & Produk",
+      billingCycle: "yearly",
+      costPerCycle: 14_400_000,
+      currency: "IDR",
+      totalSeats: 5,
+      renewalOffsetDays: 24,
+      ownerDepartmentId: DEPT_IT_ID,
+      picEmployeeId: EMP_KRY002_ID,
+      status: "active",
+      notes: "Lisensi desain UI/UX, SOP visual, dan layout katalog kemasan.",
+      createdAt: "2025-03-01T02:00:00.000Z",
+      updatedAt: "2026-12-10T04:00:00.000Z",
+    },
+    {
+      id: SUB_GITHUB_ID,
+      name: "GitHub Team",
+      vendor: "GitHub / Microsoft",
+      category: "Engineering & DevOps",
+      billingCycle: "monthly",
+      costPerCycle: 1_280_000,
+      currency: "IDR",
+      totalSeats: 8,
+      renewalOffsetDays: 16,
+      ownerDepartmentId: DEPT_IT_ID,
+      picEmployeeId: EMP_ADM001_ID,
+      status: "active",
+      notes: "Repositori internal SERAK, ERP connector, dan CI/CD Actions.",
+      createdAt: "2025-02-10T02:00:00.000Z",
+      updatedAt: "2026-12-18T04:00:00.000Z",
+    },
+    {
+      id: SUB_SLACK_ID,
+      name: "Slack Pro",
+      vendor: "Salesforce / Slack",
+      category: "Komunikasi Tim",
+      billingCycle: "quarterly",
+      costPerCycle: 4_500_000,
+      currency: "IDR",
+      totalSeats: 12,
+      renewalOffsetDays: 42,
+      ownerDepartmentId: DEPT_WH_ID,
+      picEmployeeId: EMP_SPV001_ID,
+      status: "active",
+      notes: "Koordinasi shift gudang, alert stok kritis, dan integrasi webhook.",
+      createdAt: "2025-04-01T02:00:00.000Z",
+      updatedAt: "2026-12-15T04:00:00.000Z",
+    },
+  ];
+
+export const DEMO_SUBSCRIPTION_SEATS: readonly DemoSubscriptionSeatFixture[] = [
+  // Google Workspace Business Standard
+  {
+    id: "96000000-0000-4000-8000-000000000001",
+    subscriptionId: SUB_GWS_ID,
+    employeeId: EMP_KRY001_ID,
+    accountEmail: "operator.wh@serak.local",
+    status: "active",
+    assignedAt: "2025-01-20T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: "Akun email & Google Sheet laporan stok harian gudang.",
+  },
+  {
+    id: "96000000-0000-4000-8000-000000000002",
+    subscriptionId: SUB_GWS_ID,
+    employeeId: EMP_SPV001_ID,
+    accountEmail: "spv.wh@serak.local",
+    status: "active",
+    assignedAt: "2025-01-15T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: null,
+  },
+  {
+    id: "96000000-0000-4000-8000-000000000003",
+    subscriptionId: SUB_GWS_ID,
+    employeeId: EMP_HRG001_ID,
+    accountEmail: "hr@serak.local",
+    status: "active",
+    assignedAt: "2025-01-15T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: null,
+  },
+  {
+    id: "96000000-0000-4000-8000-000000000004",
+    subscriptionId: SUB_GWS_ID,
+    employeeId: EMP_ADM001_ID,
+    accountEmail: "admin@serak.local",
+    status: "active",
+    assignedAt: "2025-01-15T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: "Super Admin console Google Workspace.",
+  },
+  {
+    id: "96000000-0000-4000-8000-000000000005",
+    subscriptionId: SUB_GWS_ID,
+    employeeId: EMP_KRY002_ID,
+    accountEmail: "dimas.it@serak.local",
+    status: "active",
+    assignedAt: "2025-01-18T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: null,
+  },
+  {
+    id: "96000000-0000-4000-8000-000000000006",
+    subscriptionId: SUB_GWS_ID,
+    employeeId: EMP_KRY015_ID,
+    accountEmail: "ardiansyah.ops@serak.local",
+    status: "revoked",
+    assignedAt: "2025-02-01T03:00:00.000Z",
+    revokedAt: "2026-10-31T08:15:00.000Z",
+    revokedById: EMP_HRG001_ID,
+    notes: "Dicabut saat offboarding resign Oktober 2026.",
+  },
+
+  // Slack Pro (milik divisi WH)
+  {
+    id: "96000000-0000-4000-8000-000000000007",
+    subscriptionId: SUB_SLACK_ID,
+    employeeId: EMP_KRY001_ID,
+    accountEmail: "operator.wh@serak.local",
+    status: "active",
+    assignedAt: "2025-04-05T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: "Channel #gudang-shift & #alert-bongkar-muat.",
+  },
+  {
+    id: "96000000-0000-4000-8000-000000000008",
+    subscriptionId: SUB_SLACK_ID,
+    employeeId: EMP_SPV001_ID,
+    accountEmail: "spv.wh@serak.local",
+    status: "active",
+    assignedAt: "2025-04-01T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: "Workspace Owner kanal Warehouse.",
+  },
+  {
+    id: "96000000-0000-4000-8000-000000000009",
+    subscriptionId: SUB_SLACK_ID,
+    employeeId: EMP_KRY007_ID,
+    accountEmail: "fajar.wh@serak.local",
+    status: "active",
+    assignedAt: "2025-10-16T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: null,
+  },
+  {
+    id: "96000000-0000-4000-8000-000000000010",
+    subscriptionId: SUB_SLACK_ID,
+    employeeId: EMP_KRY005_ID,
+    accountEmail: "agus.ops@serak.local",
+    status: "active",
+    assignedAt: "2025-05-01T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: null,
+  },
+
+  // GitHub Team
+  {
+    id: "96000000-0000-4000-8000-000000000011",
+    subscriptionId: SUB_GITHUB_ID,
+    employeeId: EMP_ADM001_ID,
+    accountEmail: "admin@serak.local",
+    status: "active",
+    assignedAt: "2025-02-10T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: "Org owner.",
+  },
+  {
+    id: "96000000-0000-4000-8000-000000000012",
+    subscriptionId: SUB_GITHUB_ID,
+    employeeId: EMP_KRY002_ID,
+    accountEmail: "dimas.it@serak.local",
+    status: "active",
+    assignedAt: "2025-02-12T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: null,
+  },
+
+  // Figma Organization
+  {
+    id: "96000000-0000-4000-8000-000000000013",
+    subscriptionId: SUB_FIGMA_ID,
+    employeeId: EMP_ADM001_ID,
+    accountEmail: "admin@serak.local",
+    status: "active",
+    assignedAt: "2025-03-01T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: null,
+  },
+  {
+    id: "96000000-0000-4000-8000-000000000014",
+    subscriptionId: SUB_FIGMA_ID,
+    employeeId: EMP_KRY002_ID,
+    accountEmail: "dimas.it@serak.local",
+    status: "active",
+    assignedAt: "2025-03-02T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: null,
+  },
+  {
+    id: "96000000-0000-4000-8000-000000000015",
+    subscriptionId: SUB_FIGMA_ID,
+    employeeId: EMP_HRG001_ID,
+    accountEmail: "hr@serak.local",
+    status: "active",
+    assignedAt: "2025-03-05T03:00:00.000Z",
+    revokedAt: null,
+    revokedById: null,
+    notes: "Editor materi pengumuman & SOP internal.",
+  },
+];
+
+export function getDemoSubscriptionsWorkspace(
+  actor: ActiveEmployeeSession,
+  now: Date = new Date(),
+): SubscriptionsWorkspaceBundle {
+  // 1. Employee: strictly self active seats ONLY (anti-IDOR, zero cost leak)
+  if (actor.role === "employee") {
+    const mySeats: MySubscriptionSeatItem[] = DEMO_SUBSCRIPTION_SEATS.filter(
+      (seat) => seat.employeeId === actor.id && seat.status === "active",
+    )
+      .map((seat) => {
+        const sub = DEMO_SOFTWARE_SUBSCRIPTIONS.find(
+          (s) => s.id === seat.subscriptionId,
+        )!;
+        return {
+          seatId: seat.id,
+          subscriptionId: sub.id,
+          subscriptionName: sub.name,
+          vendor: sub.vendor,
+          category: sub.category,
+          subscriptionStatus: sub.status,
+          accountEmail: seat.accountEmail,
+          assignedAt: seat.assignedAt,
+          notes: seat.notes,
+        };
+      })
+      .sort((a, b) => a.subscriptionName.localeCompare(b.subscriptionName));
+
+    return {
+      accessMode: "self",
+      subscriptions: [],
+      mySeats,
+      departmentTeamSeats: [],
+      summary: null,
+    };
+  }
+
+  const isManager = actor.role === "admin" || actor.role === "hr_ga";
+  const visibleSubs = isManager
+    ? DEMO_SOFTWARE_SUBSCRIPTIONS
+    : DEMO_SOFTWARE_SUBSCRIPTIONS.filter(
+        (sub) => sub.ownerDepartmentId === actor.departmentId,
+      );
+
+  const subscriptions: SoftwareSubscriptionRecord[] = visibleSubs
+    .map((sub) => {
+      const dept = DEPARTMENT_BY_ID.get(sub.ownerDepartmentId);
+      const pic = sub.picEmployeeId
+        ? EMPLOYEE_BY_ID.get(sub.picEmployeeId)
+        : null;
+      const renewalDate = addDaysToWibDate(sub.renewalOffsetDays, now);
+      const seats: SubscriptionSeatRecord[] = DEMO_SUBSCRIPTION_SEATS.filter(
+        (seat) =>
+          seat.subscriptionId === sub.id &&
+          (isManager || seat.status === "active"),
+      ).map((seat) => {
+        const emp = EMPLOYEE_BY_ID.get(seat.employeeId);
+        const empDept = emp ? DEPARTMENT_BY_ID.get(emp.departmentId) : null;
+        const revoker = seat.revokedById
+          ? EMPLOYEE_BY_ID.get(seat.revokedById)
+          : null;
+        return {
+          id: seat.id,
+          subscriptionId: seat.subscriptionId,
+          employeeId: seat.employeeId,
+          employeeNik: emp?.nik ?? "-",
+          employeeName: emp?.fullName ?? "Karyawan",
+          employeeDepartmentCode: empDept?.code ?? "-",
+          employeeDepartmentName: empDept?.name ?? "-",
+          accountEmail: seat.accountEmail,
+          status: seat.status,
+          assignedAt: seat.assignedAt,
+          revokedAt: seat.revokedAt,
+          revokedByName: revoker?.fullName ?? null,
+          notes: seat.notes,
+        };
+      });
+
+      const activeSeatsCount = seats.filter(
+        (s) => s.status === "active",
+      ).length;
+
+      return {
+        id: sub.id,
+        name: sub.name,
+        vendor: sub.vendor,
+        category: sub.category,
+        billingCycle: sub.billingCycle,
+        costPerCycle: sub.costPerCycle,
+        monthlyCostEstimate: normalizeMonthlyCostIdr(
+          sub.costPerCycle,
+          sub.billingCycle,
+        ),
+        currency: sub.currency,
+        totalSeats: sub.totalSeats,
+        activeSeatsCount,
+        renewalDate,
+        renewalStatus: getSubscriptionRenewalStatus(
+          renewalDate,
+          now,
+          sub.status,
+        ),
+        ownerDepartmentId: sub.ownerDepartmentId,
+        ownerDepartmentCode: dept?.code ?? "-",
+        ownerDepartmentName: dept?.name ?? "-",
+        picEmployeeId: sub.picEmployeeId,
+        picEmployeeName: pic?.fullName ?? null,
+        status: sub.status,
+        notes: sub.notes,
+        seats,
+        createdAt: sub.createdAt,
+        updatedAt: sub.updatedAt,
+      };
+    })
+    .sort((a, b) => a.renewalDate.localeCompare(b.renewalDate));
+
+  let departmentTeamSeats: DepartmentTeamSeatItem[] = [];
+  if (actor.role === "lead") {
+    departmentTeamSeats = DEMO_SUBSCRIPTION_SEATS.filter((seat) => {
+      if (seat.status !== "active") return false;
+      const emp = EMPLOYEE_BY_ID.get(seat.employeeId);
+      return emp?.departmentId === actor.departmentId;
+    })
+      .map((seat) => {
+        const sub = DEMO_SOFTWARE_SUBSCRIPTIONS.find(
+          (s) => s.id === seat.subscriptionId,
+        )!;
+        const emp = EMPLOYEE_BY_ID.get(seat.employeeId)!;
+        return {
+          seatId: seat.id,
+          subscriptionId: sub.id,
+          subscriptionName: sub.name,
+          vendor: sub.vendor,
+          category: sub.category,
+          employeeId: emp.id,
+          employeeNik: emp.nik,
+          employeeName: emp.fullName,
+          accountEmail: seat.accountEmail,
+          assignedAt: seat.assignedAt,
+        };
+      })
+      .sort(
+        (a, b) =>
+          a.employeeName.localeCompare(b.employeeName) ||
+          a.subscriptionName.localeCompare(b.subscriptionName),
+      );
+  }
+
+  const activeSubs = subscriptions.filter((s) => s.status === "active");
+  return {
+    accessMode: isManager ? "manage" : "department_readonly",
+    subscriptions,
+    mySeats: [],
+    departmentTeamSeats,
+    summary: {
+      activeSubscriptionsCount: activeSubs.length,
+      usedSeatsCount: activeSubs.reduce((sum, s) => sum + s.activeSeatsCount, 0),
+      totalSeatsCount: activeSubs.reduce((sum, s) => sum + s.totalSeats, 0),
+      estimatedMonthlyCostIdr: activeSubs.reduce(
+        (sum, s) => sum + s.monthlyCostEstimate,
+        0,
+      ),
+      dueSoonCount: activeSubs.filter((s) => s.renewalStatus.isDueSoon).length,
+      overdueCount: activeSubs.filter((s) => s.renewalStatus.isOverdue).length,
+    },
+  };
 }

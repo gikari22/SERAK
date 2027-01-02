@@ -38,6 +38,7 @@ export interface AssetFormModalProps {
     allocationMode: AssetAllocationMode;
     assignedEmployeeId: string | null;
     ownerDepartmentId: string | null;
+    maintenanceDepartmentId: string | null;
     location: string | null;
     status: AssetStatus;
     conditionNote: string;
@@ -61,6 +62,7 @@ export function AssetFormModal({
   const [picType, setPicType] = useState<InventoryPicType>("unassigned");
   const [assignedEmployeeId, setAssignedEmployeeId] = useState("");
   const [ownerDepartmentId, setOwnerDepartmentId] = useState("");
+  const [maintenanceDepartmentId, setMaintenanceDepartmentId] = useState("");
   const [location, setLocation] = useState("");
   const [status, setStatus] = useState<AssetStatus>("tersedia");
   const [conditionNote, setConditionNote] = useState("");
@@ -89,6 +91,7 @@ export function AssetFormModal({
         setAssignedEmployeeId("");
         setOwnerDepartmentId("");
       }
+      setMaintenanceDepartmentId(editing.maintenanceDepartmentId ?? "");
       setLocation(editing.location ?? "");
       setStatus(editing.status);
       setConditionNote(editing.conditionNote ?? "");
@@ -100,6 +103,7 @@ export function AssetFormModal({
       setPicType("unassigned");
       setAssignedEmployeeId("");
       setOwnerDepartmentId("");
+      setMaintenanceDepartmentId("");
       setLocation("");
       setStatus("tersedia");
       setConditionNote("");
@@ -173,6 +177,7 @@ export function AssetFormModal({
         allocationMode === "inventaris" && picType === "department"
           ? ownerDepartmentId || null
           : null,
+      maintenanceDepartmentId: maintenanceDepartmentId || null,
       location: location.trim() || null,
       status: isCurrentlyBorrowed ? "dipinjam" : status,
       conditionNote: conditionNote.trim(),
@@ -311,6 +316,31 @@ export function AssetFormModal({
             onChange={(e) => setLocation(e.target.value)}
             placeholder="Lokasi penempatan fisik aset..."
           />
+        </FormField>
+
+        <FormField
+          id="asset-maintenance-dept"
+          label="Divisi Maintenance Default"
+          hint={(() => {
+            const selectedCat = categories.find((c) => c.id === categoryId);
+            if (selectedCat?.maintenanceDepartmentName) {
+              return `Default kategori: ${selectedCat.maintenanceDepartmentCode ?? ""} — ${selectedCat.maintenanceDepartmentName}. Pilih divisi lain untuk override khusus unit ini.`;
+            }
+            return "Opsional. Digunakan sebagai tujuan tiket perbaikan otomatis saat aset dilaporkan rusak.";
+          })()}
+        >
+          <Select
+            id="asset-maintenance-dept"
+            value={maintenanceDepartmentId}
+            onChange={(e) => setMaintenanceDepartmentId(e.target.value)}
+          >
+            <option value="">-- Ikuti default kategori aset --</option>
+            {departments.map((dept) => (
+              <option key={dept.id} value={dept.id}>
+                {dept.code} — {dept.name}
+              </option>
+            ))}
+          </Select>
         </FormField>
 
         {allocationMode === "inventaris" ? (

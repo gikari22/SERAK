@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle,
   ClipboardText,
+  CloudCheck,
+  EnvelopeSimple,
   Key,
   MapPin,
   Package,
@@ -18,6 +21,7 @@ import {
   type EmploymentContractType,
 } from "@/shared/constants/defaults";
 import type { UserRole } from "@/shared/constants/roles";
+import { isDemoMode } from "@/shared/lib/demo";
 import { formatDateWib, formatRupiah, ROLE_LABELS } from "@/shared/lib/format";
 import {
   Button,
@@ -38,6 +42,7 @@ import type {
   DepartmentOption,
   EmployeeDetailBundle,
 } from "@/features/employees/types";
+import { revokeEmployeeSubscriptionSeatsAction } from "@/features/subscriptions/actions";
 
 const CONTRACT_BADGE_STYLE: Record<EmploymentContractType, string> = {
   harian_lepas: "border-amber-200 bg-amber-50 text-amber-800",
@@ -58,16 +63,46 @@ export function EmployeeDetailView({
   departments: DepartmentOption[];
   approvers: ApproverOption[];
 }) {
+  const router = useRouter();
   const [editOpen, setEditOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [offboardOpen, setOffboardOpen] = useState(false);
   const [rehireOpen, setRehireOpen] = useState(false);
   const [currentEmployee, setCurrentEmployee] = useState(detail.employee);
+  const [activeSaasSeats, setActiveSaasSeats] = useState(
+    detail.clearance.activeSubscriptionSeats,
+  );
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [isRevokingSeats, startRevokingSeats] = useTransition();
 
   useEffect(() => {
     setCurrentEmployee(detail.employee);
   }, [detail.employee]);
+
+  useEffect(() => {
+    setActiveSaasSeats(detail.clearance.activeSubscriptionSeats);
+  }, [detail.clearance.activeSubscriptionSeats]);
+
+  function handleRevokeAllSaasSeats() {
+    setErrorBanner(null);
+    setFeedbackBanner(null);
+    startRevokingSeats(async () => {
+      const res = await revokeEmployeeSubscriptionSeatsAction(
+        detail.employee.id,
+        "Dicabut 1-klik dari halaman detail karyawan (Resign Clearance)",
+      );
+      if (!res.ok) {
+        setErrorBanner(res.error);
+        return;
+      }
+      setActiveSaasSeats([]);
+      setFeedbackBanner(res.message);
+      if (!isDemoMode()) {
+        router.refresh();
+      }
+    });
+  }
 
   function handleDemoUpdateEmployee(formData: FormData, message: string) {
     const deptId = String(formData.get("departmentId") ?? "");
@@ -101,7 +136,15 @@ export function EmployeeDetailView({
     setFeedbackBanner(message);
   }
 
-  const { histories, workload, clearance, trackRecord } = detail;
+  const { histories, workload, trackRecord } = detail;
+  const clearance = {
+    ...detail.clearance,
+    activeSubscriptionSeats: activeSaasSeats,
+    totalClearanceItems:
+      detail.clearance.permanentAssets.length +
+      detail.clearance.activeLoans.length +
+      activeSaasSeats.length,
+  };
   const employee = currentEmployee;
   const canManageTarget = actorRole === "admin" || employee.role !== "admin";
   const isSelf = actorId === employee.id;
@@ -127,6 +170,22 @@ export function EmployeeDetailView({
             size="sm"
             variant="ghost"
             onClick={() => setFeedbackBanner(null)}
+          >
+            Tutup
+          </Button>
+        </div>
+      ) : null}
+
+      {errorBanner ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-l-[3px] border-red-300 border-l-red-700 bg-red-50 px-4 py-3 text-sm text-red-900"
+        >
+          <span>{errorBanner}</span>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setErrorBanner(null)}
           >
             Tutup
           </Button>
@@ -335,20 +394,21 @@ export function EmployeeDetailView({
                 className="text-teal-700"
               />
               <h2 className="font-heading text-lg font-semibold text-slate-900">
-                Clearance Aset & Inventaris Karyawan
+                Clearance Aset, Inventaris & Lisensi SaaS
               </h2>
             </div>
             <span className="font-mono text-xs font-semibold tabular-nums text-slate-600">
               {clearance.permanentAssets.length} inventaris ·{" "}
-              {clearance.activeLoans.length} pinjaman aktif
+              {clearance.activeLoans.length} pinjaman aktif ·{" "}
+              {clearance.activeSubscriptionSeats.length} seat SaaS
             </span>
           </div>
         </CardHeader>
         <CardBody>
           {clearance.totalClearanceItems === 0 ? (
             <p className="text-sm text-slate-600">
-              Tidak ada inventaris permanen (PIC Karyawan) maupun pinjaman aset
-              pool yang sedang dipegang.
+              Tidak ada inventaris permanen (PIC Karyawan), pinjaman aset pool,
+              maupun lisensi SaaS aktif yang sedang dipegang.
             </p>
           ) : (
             <div className="space-y-4">
@@ -419,6 +479,69 @@ export function EmployeeDetailView({
                         </p>
                         <p className="mt-1 font-mono text-xs text-slate-700">
                           Jatuh tempo: {formatDateWib(loan.dateDue)}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {clearance.activeSubscriptionSeats.length > 0 ? (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="label-micro text-teal-800">
+                      Lisensi & Akun SaaS Aktif (
+                      {clearance.activeSubscriptionSeats.length})
+                    </p>
+                    {canManageTarget ? (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        isLoading={isRevokingSeats}
+                        loadingText="Mencabut..."
+                        onClick={handleRevokeAllSaasSeats}
+                      >
+                        <Prohibit
+                          size={15}
+                          weight="regular"
+                          aria-hidden="true"
+                        />
+                        <span>Cabut Semua Seat SaaS</span>
+                      </Button>
+                    ) : null}
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {clearance.activeSubscriptionSeats.map((seat) => (
+                      <div
+                        key={seat.id}
+                        className="rounded-lg border border-l-[3px] border-slate-200 border-l-teal-700 bg-slate-50 p-3 text-sm"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1 font-semibold text-slate-900">
+                            <CloudCheck
+                              size={15}
+                              weight="regular"
+                              aria-hidden="true"
+                              className="shrink-0 text-teal-700"
+                            />
+                            {seat.subscriptionName}
+                          </span>
+                          <span className="text-xs font-medium text-slate-600">
+                            {seat.vendor}
+                          </span>
+                        </div>
+                        <p className="mt-1 flex items-center gap-1 font-mono text-xs text-slate-700">
+                          <EnvelopeSimple
+                            size={13}
+                            weight="regular"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            {seat.accountEmail ?? "Akun terhubung ke NIK"}
+                          </span>
+                        </p>
+                        <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                          Sejak {formatDateWib(seat.assignedAt.slice(0, 10))}
                         </p>
                       </div>
                     ))}

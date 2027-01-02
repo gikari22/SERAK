@@ -8,6 +8,7 @@ import {
   Buildings,
   ChatCircleText,
   CheckCircle,
+  CloudCheck,
   MagnifyingGlass,
   MapPin,
   Package,
@@ -17,6 +18,7 @@ import {
   User,
   Warehouse,
   WarningOctagon,
+  Wrench,
 } from "@phosphor-icons/react/ssr";
 import type { AssetLoanPolicySetting } from "@/shared/constants/defaults";
 import { isDemoMode } from "@/shared/lib/demo";
@@ -38,6 +40,7 @@ import {
   assignInventoryAssetAction,
   borrowAssetAction,
   createAssetAction,
+  reportAssetMaintenanceAction,
   returnAssetAction,
   updateAssetAction,
 } from "@/features/assets/actions";
@@ -45,6 +48,7 @@ import { AssetFormModal } from "@/features/assets/components/asset-form-modal";
 import { AssignInventoryModal } from "@/features/assets/components/assign-inventory-modal";
 import { BorrowAssetModal } from "@/features/assets/components/borrow-asset-modal";
 import { LoanPrintPreviewModal } from "@/features/assets/components/loan-print-preview-modal";
+import { ReportMaintenanceModal } from "@/features/assets/components/report-maintenance-modal";
 import { ReturnAssetModal } from "@/features/assets/components/return-asset-modal";
 import { calculateLoanFinePreview } from "@/features/assets/mock-data";
 import type {
@@ -62,8 +66,10 @@ import type {
   ApproverOption,
   DepartmentOption,
 } from "@/features/employees/types";
+import { SaasTabPanel } from "@/features/subscriptions/components/saas-tab-panel";
+import type { SubscriptionsWorkspaceBundle } from "@/features/subscriptions/types";
 
-type AssetsTab = "catalog" | "inventory" | "loans";
+type AssetsTab = "catalog" | "inventory" | "saas" | "loans";
 
 const ASSET_CARD_ACCENT: Record<string, string> = {
   tersedia: "border-l-emerald-700",
@@ -88,6 +94,7 @@ export function AssetsWorkspace({
   employees,
   departments,
   globalPolicy,
+  subscriptionsBundle,
   todayIso,
 }: {
   actor: ActiveEmployeeSession;
@@ -97,6 +104,7 @@ export function AssetsWorkspace({
   employees: ApproverOption[];
   departments: DepartmentOption[];
   globalPolicy: AssetLoanPolicySetting;
+  subscriptionsBundle: SubscriptionsWorkspaceBundle;
   todayIso: string;
 }) {
   const router = useRouter();
@@ -143,6 +151,9 @@ export function AssetsWorkspace({
   const [assignTarget, setAssignTarget] = useState<AssetCatalogItem | null>(
     null,
   );
+  const [maintenanceTarget, setMaintenanceTarget] =
+    useState<AssetCatalogItem | null>(null);
+  const [isReportingMaintenance, setIsReportingMaintenance] = useState(false);
   const [chatterAsset, setChatterAsset] = useState<AssetCatalogItem | null>(
     null,
   );
@@ -471,6 +482,7 @@ export function AssetsWorkspace({
     allocationMode: AssetAllocationMode;
     assignedEmployeeId: string | null;
     ownerDepartmentId: string | null;
+    maintenanceDepartmentId: string | null;
     location: string | null;
     status: AssetStatus;
     conditionNote: string;
@@ -485,6 +497,7 @@ export function AssetsWorkspace({
           allocationMode: payload.allocationMode,
           assignedEmployeeId: payload.assignedEmployeeId,
           ownerDepartmentId: payload.ownerDepartmentId,
+          maintenanceDepartmentId: payload.maintenanceDepartmentId,
           location: payload.location,
           status: payload.status === "dipinjam" ? undefined : payload.status,
           conditionNote: payload.conditionNote || null,
@@ -496,6 +509,7 @@ export function AssetsWorkspace({
           allocationMode: payload.allocationMode,
           assignedEmployeeId: payload.assignedEmployeeId,
           ownerDepartmentId: payload.ownerDepartmentId,
+          maintenanceDepartmentId: payload.maintenanceDepartmentId,
           location: payload.location,
           conditionNote: payload.conditionNote || null,
         });
@@ -513,6 +527,9 @@ export function AssetsWorkspace({
         : null;
       const ownerDept = payload.ownerDepartmentId
         ? departmentMap.get(payload.ownerDepartmentId)
+        : null;
+      const maintDept = payload.maintenanceDepartmentId
+        ? departmentMap.get(payload.maintenanceDepartmentId)
         : null;
       const deptLead = ownerDept
         ? employees.find(
@@ -540,6 +557,9 @@ export function AssetsWorkspace({
                     ownerDept && !assignedEmp
                       ? (deptLead?.fullName ?? null)
                       : null,
+                  maintenanceDepartmentId: payload.maintenanceDepartmentId,
+                  maintenanceDepartmentCode: maintDept?.code ?? null,
+                  maintenanceDepartmentName: maintDept?.name ?? null,
                   location: payload.location,
                   assignedAt:
                     payload.assignedEmployeeId || payload.ownerDepartmentId
@@ -568,6 +588,9 @@ export function AssetsWorkspace({
           ownerDepartmentName: ownerDept?.name ?? null,
           departmentLeadName:
             ownerDept && !assignedEmp ? (deptLead?.fullName ?? null) : null,
+          maintenanceDepartmentId: payload.maintenanceDepartmentId,
+          maintenanceDepartmentCode: maintDept?.code ?? null,
+          maintenanceDepartmentName: maintDept?.name ?? null,
           location: payload.location,
           assignedAt:
             payload.assignedEmployeeId || payload.ownerDepartmentId
@@ -584,6 +607,44 @@ export function AssetsWorkspace({
       return;
     }
     router.refresh();
+  }
+
+  async function handleReportMaintenance(payload: {
+    assetId: string;
+    issueDescription: string;
+  }) {
+    setErrorBanner(null);
+    setIsReportingMaintenance(true);
+    try {
+      const res = await reportAssetMaintenanceAction(payload);
+      if (!res.ok) {
+        setErrorBanner(res.error);
+        return;
+      }
+      setMaintenanceTarget(null);
+      setFeedbackBanner(res.message);
+
+      if (isDemoMode()) {
+        const nowIso = new Date().toISOString();
+        setAssets((prev) =>
+          prev.map((a) =>
+            a.id === payload.assetId
+              ? {
+                  ...a,
+                  status: a.status === "dipinjam" ? "dipinjam" : "rusak",
+                  conditionNote: payload.issueDescription,
+                  updatedAt: nowIso,
+                }
+              : a,
+          ),
+        );
+        return;
+      }
+
+      router.refresh();
+    } finally {
+      setIsReportingMaintenance(false);
+    }
   }
 
   async function handleAssignInventory(payload: {
@@ -831,6 +892,44 @@ export function AssetsWorkspace({
         <button
           type="button"
           role="tab"
+          aria-selected={tab === "saas"}
+          onClick={() => setTab("saas")}
+          className={[
+            "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border px-4 text-sm font-semibold transition-colors",
+            tab === "saas"
+              ? "border-teal-700 bg-teal-700 text-white"
+              : "border-slate-300 bg-white text-slate-800 hover:bg-teal-50",
+          ].join(" ")}
+        >
+          <CloudCheck size={18} weight="regular" aria-hidden="true" />
+          <span>Lisensi & SaaS</span>
+          <span className="font-mono text-xs tabular-nums opacity-85">
+            (
+            {subscriptionsBundle.accessMode === "self"
+              ? subscriptionsBundle.mySeats.length
+              : subscriptionsBundle.subscriptions.length}
+            )
+          </span>
+          {subscriptionsBundle.summary &&
+          subscriptionsBundle.summary.dueSoonCount +
+            subscriptionsBundle.summary.overdueCount >
+            0 ? (
+            <span
+              className={[
+                "rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums",
+                tab === "saas"
+                  ? "bg-amber-400 text-slate-950"
+                  : "bg-amber-100 text-amber-900",
+              ].join(" ")}
+            >
+              H-7
+            </span>
+          ) : null}
+        </button>
+
+        <button
+          type="button"
+          role="tab"
           aria-selected={tab === "loans"}
           onClick={() => setTab("loans")}
           className={[
@@ -848,7 +947,8 @@ export function AssetsWorkspace({
         </button>
       </div>
 
-      {/* Filter Bar */}
+      {/* Filter Bar (tersembunyi pada tab SaaS karena tab SaaS punya filter sendiri) */}
+      {tab !== "saas" ? (
       <div className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-3">
         <div className="relative">
           <label htmlFor="assets-search" className="sr-only">
@@ -950,9 +1050,26 @@ export function AssetsWorkspace({
           </Select>
         )}
       </div>
+      ) : null}
 
       {/* Tab Content */}
-      {tab === "catalog" ? (
+      {tab === "saas" ? (
+        <SaasTabPanel
+          actor={actor}
+          initialBundle={subscriptionsBundle}
+          departments={departments}
+          employees={employees}
+          todayIso={todayIso}
+          onFeedback={(msg) => {
+            setErrorBanner(null);
+            setFeedbackBanner(msg);
+          }}
+          onError={(msg) => {
+            setFeedbackBanner(null);
+            setErrorBanner(msg);
+          }}
+        />
+      ) : tab === "catalog" ? (
         <ResponsiveDataList
           items={filteredAssets}
           keyExtractor={(item) => item.id}
@@ -1105,6 +1222,14 @@ export function AssetsWorkspace({
                     <Button
                       size="sm"
                       variant="secondary"
+                      onClick={() => setMaintenanceTarget(item)}
+                    >
+                      <Wrench size={16} weight="regular" aria-hidden="true" />
+                      <span>Laporkan Rusak</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
                       onClick={() => setChatterAsset(item)}
                     >
                       <ChatCircleText
@@ -1207,6 +1332,14 @@ export function AssetsWorkspace({
                       <span>Edit</span>
                     </Button>
                   ) : null}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setMaintenanceTarget(item)}
+                  >
+                    <Wrench size={16} weight="regular" aria-hidden="true" />
+                    <span>Laporkan Rusak</span>
+                  </Button>
                   <Button
                     size="sm"
                     variant="secondary"
@@ -1356,6 +1489,14 @@ export function AssetsWorkspace({
                   <Button
                     size="sm"
                     variant="secondary"
+                    onClick={() => setMaintenanceTarget(item)}
+                  >
+                    <Wrench size={16} weight="regular" aria-hidden="true" />
+                    <span>Laporkan Rusak</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
                     onClick={() => setChatterAsset(item)}
                   >
                     <ChatCircleText
@@ -1485,6 +1626,14 @@ export function AssetsWorkspace({
                       <span>Edit</span>
                     </Button>
                   ) : null}
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setMaintenanceTarget(item)}
+                  >
+                    <Wrench size={16} weight="regular" aria-hidden="true" />
+                    <span>Laporkan Rusak</span>
+                  </Button>
                   <Button
                     size="sm"
                     variant="secondary"
@@ -1797,6 +1946,20 @@ export function AssetsWorkspace({
           onSubmitAssign={handleAssignInventory}
         />
       ) : null}
+
+      <ReportMaintenanceModal
+        open={Boolean(maintenanceTarget)}
+        onClose={() => setMaintenanceTarget(null)}
+        asset={maintenanceTarget}
+        category={
+          maintenanceTarget
+            ? (categoryMap.get(maintenanceTarget.categoryId) ?? null)
+            : null
+        }
+        departments={departments}
+        isSubmitting={isReportingMaintenance}
+        onSubmitReport={handleReportMaintenance}
+      />
 
       {/* Drawer Detail & Chatter Aset */}
       <Drawer

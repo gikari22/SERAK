@@ -9,6 +9,7 @@ import {
   listActiveDepartments,
 } from "@/features/employees/queries";
 import { getGlobalAssetLoanPolicy } from "@/features/settings/queries";
+import { getSubscriptionsWorkspace } from "@/features/subscriptions/queries";
 import { requireActiveEmployee } from "@/shared/lib/rbac";
 
 export const dynamic = "force-dynamic";
@@ -18,15 +19,23 @@ export default async function AssetsPage() {
   const isRegularEmployee = actor.role === "employee";
   const canManageAssets = actor.role === "hr_ga" || actor.role === "admin";
 
-  const [categories, assets, loans, globalPolicy, employees, departments] =
-    await Promise.all([
-      listAssetCategories(),
-      listAssetCatalog(),
-      listAssetLoans(isRegularEmployee ? { employeeId: actor.id } : undefined),
-      getGlobalAssetLoanPolicy(),
-      canManageAssets ? listActiveApproverCandidates() : Promise.resolve([]),
-      canManageAssets ? listActiveDepartments() : Promise.resolve([]),
-    ]);
+  const [
+    categories,
+    assets,
+    loans,
+    globalPolicy,
+    employees,
+    departments,
+    subscriptionsBundle,
+  ] = await Promise.all([
+    listAssetCategories(),
+    listAssetCatalog(),
+    listAssetLoans(isRegularEmployee ? { employeeId: actor.id } : undefined),
+    getGlobalAssetLoanPolicy(),
+    canManageAssets ? listActiveApproverCandidates() : Promise.resolve([]),
+    listActiveDepartments(),
+    getSubscriptionsWorkspace(actor),
+  ]);
 
   const todayIso = new Date().toLocaleDateString("en-CA", {
     timeZone: "Asia/Jakarta",
@@ -41,6 +50,7 @@ export default async function AssetsPage() {
       employees={employees}
       departments={departments}
       globalPolicy={globalPolicy}
+      subscriptionsBundle={subscriptionsBundle}
       todayIso={todayIso}
     />
   );

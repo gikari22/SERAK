@@ -29,6 +29,9 @@ export interface AssetCategoryRecord {
   dailyFineOverride: string | null;
   maxLoanDaysOverride: number | null;
   gracePeriodDaysOverride: number | null;
+  maintenanceDepartmentId?: string | null;
+  maintenanceDepartmentCode?: string | null;
+  maintenanceDepartmentName?: string | null;
   updatedAt: string;
 }
 

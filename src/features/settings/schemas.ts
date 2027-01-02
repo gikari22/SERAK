@@ -128,6 +128,29 @@ export const assetCategoryOverrideSchema = z.object({
         return z.NEVER;
       }
     }),
+  maintenanceDepartmentId: z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined) {
+        return undefined;
+      }
+      if (value === null) {
+        return null;
+      }
+      const trimmed = value.trim();
+      if (!trimmed) {
+        return null;
+      }
+      if (!z.string().uuid().safeParse(trimmed).success) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Divisi maintenance tidak valid",
+        });
+        return z.NEVER;
+      }
+      return trimmed;
+    }),
 });
 
 export const approvalRuleItemSchema = z

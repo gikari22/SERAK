@@ -73,16 +73,28 @@ export interface ClearanceActiveLoanItem {
   status: "dipinjam" | "terlambat";
 }
 
+export interface ClearanceSubscriptionSeatItem {
+  id: string;
+  subscriptionId: string;
+  subscriptionName: string;
+  vendor: string;
+  category: string;
+  accountEmail: string | null;
+  assignedAt: string;
+}
+
 export interface EmployeeOffboardingClearance {
   employeeId: string;
   permanentAssets: ClearanceInventoryAssetItem[];
   activeLoans: ClearanceActiveLoanItem[];
+  activeSubscriptionSeats: ClearanceSubscriptionSeatItem[];
   totalClearanceItems: number;
 }
 
 export interface OffboardingWorkloadSummary {
   activeAssetLoansCount: number;
   permanentInventoryAssetsCount?: number;
+  activeSubscriptionSeatsCount?: number;
   pendingOwnRequestsCount: number;
   pendingLeadApprovalsCount: number;
   directSubordinatesCount: number;

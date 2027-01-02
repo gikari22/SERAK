@@ -39,6 +39,7 @@ const baseAssetFields = z.object({
   allocationMode: z.enum(["peminjaman", "inventaris"]).default("peminjaman"),
   assignedEmployeeId: optionalUuid,
   ownerDepartmentId: optionalUuid,
+  maintenanceDepartmentId: optionalUuid,
   location: optionalLocation,
   conditionNote: z
     .string()
@@ -165,6 +166,16 @@ export const cancelOrRejectLoanSchema = z.object({
     .nullable(),
 });
 
+// 5. Laporkan kerusakan / maintenance aset (auto-tiket lintas divisi)
+export const reportAssetMaintenanceSchema = z.object({
+  assetId: z.string().uuid("ID aset tidak valid"),
+  issueDescription: z
+    .string()
+    .trim()
+    .min(5, "Kronologi kerusakan minimal 5 karakter")
+    .max(1000, "Kronologi kerusakan maksimal 1000 karakter"),
+});
+
 export type CreateAssetInput = z.infer<typeof createAssetSchema>;
 export type UpdateAssetInput = z.infer<typeof updateAssetSchema>;
 export type AssignInventoryAssetInput = z.infer<
@@ -172,3 +183,6 @@ export type AssignInventoryAssetInput = z.infer<
 >;
 export type BorrowAssetInput = z.infer<typeof borrowAssetSchema>;
 export type ReturnAssetInput = z.infer<typeof returnAssetSchema>;
+export type ReportAssetMaintenanceInput = z.infer<
+  typeof reportAssetMaintenanceSchema
+>;
